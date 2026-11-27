@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Set up SofaTV</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101a20;color:#f2f0e9}*{box-sizing:border-box}body{margin:0;padding:32px 22px}main{max-width:560px;margin:0 auto}.brand{font-size:25px;font-weight:750;letter-spacing:-1px}.brand span{color:#d6ef91}.tag{font-size:12px;letter-spacing:2px;color:#a6b6b9;margin-top:8px}h1{font-size:clamp(30px,7vw,42px);line-height:1.1;letter-spacing:-1.3px;margin:48px 0 14px}p{color:#afbdc0;line-height:1.6}.card{background:#19262d;border:1px solid #304047;border-radius:20px;padding:25px;margin:28px 0}label{display:block;font-size:14px;font-weight:650;margin:20px 0 8px}label:first-child{margin-top:0}input,select,button{font:inherit;min-height:54px;border-radius:10px;width:100%}input,select{padding:13px;color:#f2f0e9;background:#101a20;border:1px solid #526168}input:focus,select:focus{outline:3px solid #d6ef91;outline-offset:2px}input::placeholder{color:#809296}button{border:0;background:#d6ef91;color:#172019;font-weight:750;cursor:pointer;padding:14px;margin-top:25px}button:disabled{opacity:.6}button:focus-visible{outline:3px solid white;outline-offset:3px}.hint{font-size:13px;margin:7px 0 0}.error{color:#ffb7a6;min-height:1.5em;font-size:14px}details{margin-top:20px;color:#afbdc0;font-size:14px}summary{cursor:pointer}.success{border-left:4px solid #d6ef91;padding:5px 20px;margin-top:35px}.success h2{color:#d6ef91}.foot{font-size:12px;color:#8fa1a5;margin-top:24px}a{color:#d6ef91}.steps{display:flex;gap:10px;margin-top:26px;font-size:12px;color:#afbdc0}.steps span{border:1px solid #3b4b51;padding:7px 12px;border-radius:30px}#code{font-size:24px;letter-spacing:7px}strong{color:#f2f0e9}
+</style>
+<main><div class="brand">sofa<span>tv</span></div><div class="tag">YOUR CHANNELS. ONE REMOTE.</div>
+<div id="entry"><h1>A little setup.<br>Then, feet up.</h1><p>Use the details from your IPTV provider. Your account stays on this box.</p>
+<div class="steps"><span>1 · Connect</span><span>2 · Add account</span><span>3 · Watch</span></div>
+<form id="setup" class="card">
+<label for="code">Code shown on your TV</label><input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="off" aria-describedby="codehint"><p id="codehint" class="hint">Six digits. Open Setup on the television if the code has expired.</p>
+<label for="server">Provider server address</label><input id="server" name="server" type="text" inputmode="url" placeholder="https://provider.example:8080" required autocomplete="url" autocapitalize="none" spellcheck="false">
+<label for="username">Username</label><input id="username" name="username" required autocomplete="username" autocapitalize="none" spellcheck="false">
+<label for="password">Password</label><input id="password" name="password" type="password" required autocomplete="current-password">
+<details><summary>Playback option</summary><label for="format">Stream format</label><select id="format" name="format"><option value="ts">MPEG-TS · start here</option><option value="m3u8">HLS · alternative if playback fails</option></select></details>
+<button id="submit" type="submit">Connect my TV →</button><p id="error" class="error" role="alert" aria-live="polite"></p>
+</form><p class="foot">This setup page runs on your home network over HTTP. Use your trusted home LAN. Credentials are saved on the Pi; no SofaTV cloud account is involved. Changing providers replaces this box’s saved channels and favourites.</p></div>
+<div id="done" class="success" hidden><h2>You’re connected.</h2><p>Your television is loading the channel list. You can close this page and pick up the remote.</p><p>The guide may take a little longer to appear.</p></div>
+</main>
+<script>
+const code=document.getElementById('code');
+if(/^#[0-9]{6}$/.test(location.hash)){code.value=location.hash.slice(1);history.replaceState(null,'',location.pathname);}
+document.getElementById('setup').addEventListener('submit',async e=>{
+ e.preventDefault(); const button=document.getElementById('submit'),error=document.getElementById('error');
+ button.disabled=true;button.textContent='Checking your account…';error.textContent='';
+ try{const values=Object.fromEntries(new FormData(e.target));const response=await fetch('/api/setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values)});const result=await response.json();if(!response.ok)throw new Error(result.error||'Please try again.');document.getElementById('password').value='';document.getElementById('entry').hidden=true;document.getElementById('done').hidden=false;document.title='SofaTV · Connected';}
+ catch(err){error.textContent=err.message||'Connection interrupted. Check that your phone and TV are on the same network.';}
+ finally{button.disabled=false;button.textContent='Connect my TV →';}
+});
+</script></html>

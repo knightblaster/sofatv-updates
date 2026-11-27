@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+image-seed/
+*.img
+*.img.gz
+*.ext4
+*.private.pem
+*private*key*
+addons/tools.ffmpeg-tools/bin/
+addons/tools.ffmpeg-tools/lib.private/
