@@ -109,22 +109,30 @@ class CloudPlaybackProxy:
         self.thread=threading.Thread(target=self.server.serve_forever,daemon=True,name='SofaTV-cloud-playback')
         self.thread.start()
 
-    def urls(self, recording):
+    def urls(self, recording, retain=False):
         config=self.library.cloud.config()
         if not config:raise CloudError('Connect pCloud first.')
         _,item,_=self.library._recording(recording)
         nonce=secrets.token_hex(24)
         with self.lock:
-            # One playback selection per box. Old capability URLs stop working.
-            self.sessions.clear();self.sessions[nonce]={'account':identity(config),'parts':item['parts']}
+            # Normal selections revoke old capability URLs. During native
+            # handover, the service retires the stopped selection explicitly.
+            if not retain:self.sessions.clear()
+            self.sessions[nonce]={'account':identity(config),'parts':item['parts']}
         return ['http://127.0.0.1:%d/%s/%d.ts'%(self.server.server_port,nonce,number) for number in range(len(item['parts']))]
 
-    def manifest_url(self, recording):
-        first=self.urls(recording)[0]
+    def manifest_url(self, recording, retain=False):
+        first=self.urls(recording,retain=retain)[0]
         return first.rsplit('/',1)[0]+'/index.m3u8'
 
-    def clear(self):
-        with self.lock:self.sessions.clear()
+    def session_ids(self):
+        with self.lock:return tuple(self.sessions)
+
+    def clear(self, sessions=None):
+        with self.lock:
+            if sessions is None:self.sessions.clear()
+            else:
+                for nonce in sessions:self.sessions.pop(nonce,None)
 
     def close(self):
         self.clear();self.server.shutdown();self.server.server_close();self.thread.join(2)

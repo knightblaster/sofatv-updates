@@ -80,4 +80,12 @@ class ProxyTests(unittest.TestCase):
         status,body,headers=self.request(method='HEAD')
         self.assertEqual(status,200);self.assertEqual(body,b'');self.assertEqual(headers['Content-Length'],'10')
 
+    def test_stopping_selection_remains_readable_until_retired_without_revoking_next_selection(self):
+        stopping=self.proxy.session_ids();next_url=self.proxy.urls('next',retain=True)[0]
+        self.assertEqual(self.request(method='HEAD')[0],200)
+        self.assertEqual(self.request(next_url,method='HEAD')[0],200)
+        self.proxy.clear(stopping)
+        self.assertEqual(self.request(method='HEAD')[0],404)
+        self.assertEqual(self.request(next_url,method='HEAD')[0],200)
+
 if __name__=='__main__':unittest.main()

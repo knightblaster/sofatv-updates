@@ -141,7 +141,7 @@ class Timeshift:
         self.media=MediaServer();self.process=None;self.directory=None;self.channel_id=None
         self.started=0;self.error='';self.last_bytes=0;self.last_progress=0;self.last_marker=None
         self.lock=threading.RLock();self.replay_active=False;self.replay_expired=False
-        self.replay_url='';self.replay_total=0;self.replay_paths=set()
+        self.replay_url='';self.replay_total=0;self.replay_paths=set();self.replay_captured_at=0
         self._entries_signature=None;self._entries_cache=[];self._pruned_names=set()
 
     def start(self, config, channel_id):
@@ -261,14 +261,14 @@ class Timeshift:
             if not entries:raise TimeshiftError('Increase the live pause buffer size for this channel.')
             manifest=self._playlist(entries,True)
             url=self.media.snapshot(manifest)
-            self.replay_active=True;self.replay_expired=False;self.replay_url=url
+            self.replay_active=True;self.replay_captured_at=time.time();self.replay_expired=False;self.replay_url=url
             self.replay_total=seconds;self.replay_paths={p.name for p,_,_ in entries}
             target=position if position is not None else seconds+min(0,delta_from_live)
             return {'url':url,'position':max(0,min(max(0,seconds-.1),target)),'total':seconds}
 
     def release_replay(self):
         with self.lock:
-            self.replay_active=False;self.replay_expired=False;self.replay_url='';self.replay_total=0;self.replay_paths.clear()
+            self.replay_active=False;self.replay_expired=False;self.replay_url='';self.replay_total=0;self.replay_captured_at=0;self.replay_paths.clear()
             self.media.clear_snapshots()
 
     def ready(self):return bool(self.entries()) and self.process and self.process.poll() is None

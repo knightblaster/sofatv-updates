@@ -15,7 +15,7 @@ from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 
-VERSION = '0.99.1'
+VERSION = '1.4.91'
 MAX_JSON = 32 * 1024 * 1024
 MAX_EPG = 64 * 1024 * 1024
 
@@ -159,6 +159,10 @@ class Store:
                 db.execute("DELETE FROM commands WHERE kind IN ('play','stop','play-recording')")
             if kind == 'refresh':
                 db.execute("DELETE FROM commands WHERE kind='refresh'")
+            if kind in ('install-update','rollback-update'):
+                db.execute("DELETE FROM commands WHERE kind IN ('install-update','rollback-update')")
+            elif kind in ('record-now','delete-cloud','download-cloud','restore-settings','refresh-cloud-library'):
+                db.execute('DELETE FROM commands WHERE kind=? AND payload=?',(kind,str(payload)))
             db.execute('INSERT INTO commands(kind,payload) VALUES(?,?)', (kind,str(payload)))
         (self.directory/'command.wake').touch(mode=0o600)
 

@@ -22,6 +22,7 @@ from email.utils import parsedate_to_datetime
 import tempfile
 
 from .core import atomic_json
+from .telemetry import EventLog
 
 HOSTS=('api.pcloud.com','eapi.pcloud.com')
 ROOT_FOLDER='SofaTV Recordings'
@@ -413,6 +414,8 @@ class Cloud:
             db.execute('UPDATE cloud_uploads SET '+','.join(k+'=?' for k in values)+
                        ' WHERE recording=? AND filename=? AND account=?',
                        list(values.values())+[job['recording'],job['filename'],job['account']])
+        if 'state' in values and values['state']!=job.get('state'):
+            EventLog(self.store.directory).emit('cloud_state',state=values['state'],verified=bool(values.get('verified',False)),attempts=max(0,int(values.get('attempts',job.get('attempts',0)))))
 
     def _folder_for(self, row, client, account=None, allowed=lambda:True):
         account=account or identity(self.config())

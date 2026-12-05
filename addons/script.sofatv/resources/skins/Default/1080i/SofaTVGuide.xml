@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?><window><defaultcontrol always="true">3001</defaultcontrol><coordinates><system>1</system></coordinates><controls>
+<?xml version="1.0" encoding="UTF-8"?><window><defaultcontrol>3001</defaultcontrol><coordinates><system>1</system></coordinates><controls>
 <control type="image"><left>0</left><top>0</top><width>1920</width><height>1080</height><texture>background.png</texture></control>
 <control type="label" id="1"><left>72</left><top>42</top><width>400</width><height>65</height><font>font60</font><textcolor>FFF2F0E9</textcolor><label>sofa[COLOR FFD6EF91]tv[/COLOR]</label></control>
 <control type="label" id="2"><left>76</left><top>114</top><width>960</width><height>35</height><font>font13</font><textcolor>FFC1CDD0</textcolor><label>PROGRAMME GUIDE · WATCH, RECORD, OR SAVE A RULE</label></control>
@@ -6,7 +6,8 @@
 <control type="label" id="4"><left>1190</left><top>114</top><width>650</width><height>35</height><font>font13</font><textcolor>FFC1CDD0</textcolor><label>$INFO[System.Date]</label><align>right</align></control>
 <control type="image"><left>72</left><top>172</top><width>1776</width><height>2</height><texture>line.png</texture></control>
 <control type="label" id="301"><left>72</left><top>192</top><width>1000</width><height>56</height><font>font37</font><textcolor>FFF2F0E9</textcolor><label>Programme guide</label></control>
-<control type="label" id="302"><left>72</left><top>245</top><width>1500</width><height>33</height><font>font20_title</font><textcolor>FFF2F0E9</textcolor><label>Arrows browse · OK for options</label></control>
+<control type="label" id="302"><left>72</left><top>245</top><width>1500</width><height>33</height><font>font20_title</font><textcolor>FFF2F0E9</textcolor><label>Arrows browse · OK watch / record · Back return</label></control>
+<control type="label" id="330"><left>1480</left><top>245</top><width>360</width><height>33</height><font>font20_title</font><textcolor>FFD6EF91</textcolor><label></label><align>right</align></control>
 <control type="label" id="320"><left>380</left><top>282</top><width>244</width><height>32</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label></label></control>
 <control type="label" id="321"><left>624</left><top>282</top><width>244</width><height>32</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label></label></control>
 <control type="label" id="322"><left>868</left><top>282</top><width>244</width><height>32</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label></label></control>

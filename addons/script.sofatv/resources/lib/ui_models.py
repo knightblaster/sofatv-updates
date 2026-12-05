@@ -11,7 +11,7 @@ def guide_start(stamp=None):
     return int(stamp)//1800*1800
 
 
-def guide_rows(store, channels, start, timers=(), span=GRID_SPAN):
+def guide_rows(store, channels, start, timers=(), span=GRID_SPAN, connections=None):
     """Build a clipped multi-channel guide, including honest gaps in provider data."""
     stop=start+span
     channels=list(channels)[:GRID_ROWS]
@@ -32,6 +32,18 @@ def guide_rows(store, channels, start, timers=(), span=GRID_SPAN):
                 row['cells'].append({'start':cursor,'stop':left,'title':'No guide information','programme':None,'badge':''})
             matches=[r for r in timers if str(r['channel_id'])==str(channel['id']) and r['event_start']==p['start'] and r['state'] in ('scheduled','recording','interrupted')]
             badge='REC' if any(r['state']=='recording' for r in matches) else ('SCHEDULED' if matches else '')
+            if not badge and connections:
+                # A warning about this box's timer budget, not a claim about
+                # another household device or the provider's actual capacity.
+                events=[]
+                for timer in timers:
+                    if timer.get('state') not in ('scheduled','recording','interrupted','cancelling'):continue
+                    first=max(int(timer.get('start',timer['event_start'])),int(p['start']))
+                    last=min(int(timer.get('stop',timer.get('event_stop',p['stop']))),int(p['stop']))
+                    if last>first:events.extend(((first,1),(last,-1)))
+                current=maximum=0
+                for _,step in sorted(events):current+=step;maximum=max(maximum,current)
+                if maximum>=int(connections):badge='BUSY'
             row['cells'].append({'start':left,'stop':right,'title':p['title'],'programme':p,'badge':badge})
             cursor=right
         if cursor<stop:
@@ -89,3 +101,92 @@ def local_art(value):
     if not isinstance(value,str) or not value.startswith('/') or '\x00' in value:return ''
     try:return value if Path(value).is_file() else ''
     except OSError:return ''
+
+
+def safe_number(value, default=0):
+    import math
+    try:
+        value=float(value)
+        return value if math.isfinite(value) and value>=0 else default
+    except (TypeError,ValueError,OverflowError):return default
+
+
+def clock_text(value):
+    """A compact clock, including hours for sports/long recordings."""
+    seconds=int(safe_number(value));hours,seconds=divmod(seconds,3600);minutes,seconds=divmod(seconds,60)
+    return ('%d:%02d:%02d'%(hours,minutes,seconds)) if hours else ('%02d:%02d'%(minutes,seconds))
+
+
+def playback_view(snapshot, now=None):
+    """Sanitize a service-owned playback snapshot for the native overlay."""
+    snapshot=snapshot if isinstance(snapshot,dict) else {}
+    now=time.time() if now is None else now
+    position=safe_number(snapshot.get('position'));total=safe_number(snapshot.get('total'))
+    mode=snapshot.get('mode') if snapshot.get('mode') in ('live','replay','recorded','cloud') else 'unknown'
+    buffer=safe_number(snapshot.get('buffer_seconds'));behind=safe_number(snapshot.get('behind_live'))
+    if total:position=min(position,total)
+    stale=not snapshot or now-safe_number(snapshot.get('updated'))>15
+    label={'live':'LIVE','replay':'REPLAY','recorded':'RECORDED','cloud':'PCLOUD','unknown':'PLAYBACK'}[mode]
+    if snapshot.get('paused'):label+=' · PAUSED'
+    if mode=='replay':detail=('About %s behind live · '%clock_text(behind) if snapshot.get('behind_live') is not None else 'Replay · ')+('%s captured'%clock_text(buffer))
+    elif mode=='live':detail=('%s captured · rewind within this buffer'%clock_text(buffer)) if buffer else 'Direct live playback · local rewind is off'
+    else:detail='%s remaining'%clock_text(max(0,total-position)) if total else 'Duration is not available yet'
+    if stale:detail='Updating playback information…'
+    return {'mode':mode,'label':label,'detail':detail,'elapsed':clock_text(position),
+            'remaining':clock_text(max(0,total-position)) if total else '—',
+            'percent':max(0,min(100,position/total*100)) if total and mode!='live' else 0,
+            'timeline_visible':bool(total and mode in ('replay','recorded','cloud')),
+            'seekable':bool(snapshot.get('seekable')) and not stale,'stale':stale,
+            'position':position,'total':total,'paused':bool(snapshot.get('paused')),'captured':clock_text(buffer)}
+
+
+def recording_badge(row, cloud_state=None):
+    """Show where video really exists; never equate queued/uploaded with verified."""
+    state=str(row.get('state',''));cloud_state=cloud_state or row.get('cloud_status',state)
+    local=bool(row.get('available',False));verified=bool(row.get('cloud_verified')) or cloud_state in ('verified','cloud-only')
+    if state=='scheduled':return 'Upcoming'
+    if state in ('recording','interrupted','cancelling'):return 'Recording to USB' if local else 'Recording · waiting for video'
+    if verified:return 'Backed up · On USB' if local else 'Cloud only · verified'
+    if local:
+        if cloud_state=='uploading':return 'On USB · Uploading'
+        if cloud_state=='retry':return 'On USB · Upload needs attention'
+        jobs=row.get('cloud_progress',{})
+        if isinstance(jobs,dict) and jobs.get('files',0)>jobs.get('verified',0):return 'On USB · Upload pending'
+        return 'On USB'
+    if state in ('failed','missed'):return 'Failed · no playable video'
+    return 'Drive unavailable' if row.get('bytes',0) else 'No video available'
+
+
+def recording_progress(row):
+    position=safe_number(row.get('position'));total=safe_number(row.get('total'))
+    percent=max(0,min(100,position/total*100)) if total else 0
+    label='Watched' if row.get('watched') else ('Resume at '+clock_text(position)) if position else 'Not watched'
+    if total:label+=' · '+clock_text(total)
+    if row.get('keep'):label+=' · Keep forever'
+    return {'percent':percent,'label':label}
+
+
+def group_cached_recordings(rows):
+    """Group a bounded cached cloud inventory by exact programme title.
+
+    No episode or series metadata is inferred. Local grouping uses the globally
+    paged Library.groups API instead, so page boundaries cannot split a series.
+    """
+    groups={}
+    for row in rows:
+        key='title:'+' '.join(str(row.get('series_title') or row.get('title','')).casefold().split())
+        item=groups.setdefault(key,{'key':key,'title':row.get('series_title') or row.get('title','Untitled recording'),
+                                   'count':0,'series':bool(row.get('series_title')),'last_start':0,'rows':[]})
+        item['count']+=1;item['last_start']=max(item['last_start'],int(safe_number(row.get('event_start'))));item['rows'].append(row)
+    return sorted(groups.values(),key=lambda row:(-row['last_start'],row['key']))
+
+
+class ActionGate:
+    """Ignore held/repeated destructive actions without dropping navigation."""
+    def __init__(self,interval=.7):self.interval=interval;self.last={};self.busy=False
+    def accept(self,key,now=None):
+        now=time.monotonic() if now is None else now
+        if self.busy or now-self.last.get(key,float('-inf'))<self.interval:return False
+        self.last[key]=now
+        if len(self.last)>64:self.last={key:now}
+        return True

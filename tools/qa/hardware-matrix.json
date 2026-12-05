@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "build_tag": "v1.5.0-rc.1",
+  "app_version": "1.4.91",
+  "image_sha256": null,
+  "source_commit": null,
+  "tester": null,
+  "pi": {"model": "Raspberry Pi 5", "ram_gb": null, "cooling": null, "power_supply": null, "storage_alias": null, "filesystem": null},
+  "televisions": [{"alias": "TV 1", "model": null}, {"alias": "TV 2", "model": null}],
+  "provider_alias": null,
+  "credentials_included": false,
+  "checks": [
+    {"id": "boot-arm-runtime-clock", "status": "not_run", "evidence": null},
+    {"id": "tv1-hdmi-audio-cec", "status": "not_run", "evidence": null},
+    {"id": "tv2-hdmi-audio-cec", "status": "not_run", "evidence": null},
+    {"id": "usb-remote-fallback", "status": "not_run", "evidence": null},
+    {"id": "ethernet-wifi-reconnect-transition", "status": "not_run", "evidence": null},
+    {"id": "provider-ts-hls-codecs-guide-budget", "status": "not_run", "evidence": null},
+    {"id": "ui-distance-fonts-focus-heldkeys", "status": "not_run", "evidence": null},
+    {"id": "pi-focus-and-screen-performance", "status": "not_run", "evidence": null},
+    {"id": "multi-hour-sports-padding-chase-resume", "status": "not_run", "evidence": null},
+    {"id": "network-full-unplugged-replaced-drive", "status": "not_run", "evidence": null},
+    {"id": "pcloud-large-transfer-range-revocation", "status": "not_run", "evidence": null},
+    {"id": "physical-ota-preservation-deferral-rollback", "status": "not_run", "evidence": null},
+    {"id": "power-loss-capture-update-recovery", "status": "not_run", "evidence": null},
+    {"id": "seven-day-soak", "status": "not_run", "evidence": null}
+  ],
+  "promotion": "not_qualified"
+}

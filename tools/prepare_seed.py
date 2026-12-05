@@ -8,7 +8,7 @@ if base.resolve()!=skin.resolve():
 for p in skin.rglob('*.xml'):
  p.write_text(p.read_text().replace('skin.estuary','skin.sofatv'),encoding='utf-8')
 p=skin/'addon.xml'
-r=E.parse(p);r.getroot().set('name','SofaTV Shell');r.getroot().set('version','0.99.1');r.getroot().set('provider-name','SofaTV; Estuary by phil65 and Ichabod Fletchman')
+r=E.parse(p);r.getroot().set('name','SofaTV Shell');r.getroot().set('version','1.4.91');r.getroot().set('provider-name','SofaTV; Estuary by phil65 and Ichabod Fletchman')
 r.write(p,encoding='utf-8',xml_declaration=True)
 (skin/'xml/Home.xml').write_text('''<?xml version="1.0" encoding="UTF-8"?><window>
 <defaultcontrol>10</defaultcontrol><onload>RunScript(script.sofatv)</onload><controls>

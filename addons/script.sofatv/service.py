@@ -30,6 +30,7 @@ from resources.lib.player import TelevisionPlayer
 from resources.lib.timeshift import Timeshift, TimeshiftError, MediaServer
 from resources.lib.cloud_library import CloudLibrary
 from resources.lib.cloud_playback import CloudPlaybackProxy
+from resources.lib.telemetry import EventLog, playback_timeline
 
 
 def run():
@@ -63,7 +64,7 @@ def run():
     player=TelevisionPlayer(store,experience,library)
     cloud_library=CloudLibrary(cloud)
     cloud_proxy=CloudPlaybackProxy(cloud_library)
-    shifts={};pending_live=[None];pending_chase=[None];local_media=[None]
+    shifts={};pending_live=[None];pending_chase=[None];local_media=[None];pending_stop=[False];pending_open=[None];stopping_cloud_sessions=[()]
     rules_requested=threading.Event();rules_requested.set()
     work_queue=queue.Queue();work_results=queue.Queue();manual_work=threading.Event()
     play_generation=[0]
@@ -71,9 +72,10 @@ def run():
     updater=Updates(os.environ.get('SOFATV_HELPER_ROOT','/storage/.config/sofatv'))
     app_version=xbmcaddon.Addon().getAddonInfo('version')
     policy=UpdatePolicy(store,app_version)
+    events=EventLog(store.directory);events.emit('startup',version=app_version)
 
     def box_idle():
-        return not recorder.workers and not timers.busy(within=600) and not player.desired and not player.isPlaying() and not pending_live[0] and not pending_chase[0]
+        return not pending_stop[0] and not pending_open[0] and not recorder.workers and not timers.busy(within=600) and not player.desired and not player.isPlaying() and not pending_live[0] and not pending_chase[0]
 
     def upload_idle():
         return not restart_pending.is_set() and not manual_work.is_set() and box_idle()
@@ -81,16 +83,51 @@ def run():
     def active_recordings():
         return [row for ident in recorder.workers if (row:=timers.get(ident))]
 
-    def clean_shifts():
+    def clean_shifts(force=False):
+        if pending_stop[0] and not force:return
         occupied={r['channel_id'] for r in active_recordings()}
         for channel,buffer in list(shifts.items()):
             if channel!=player.desired and (not pending_live[0] or channel!=pending_live[0][0]) and channel not in occupied:
                 buffer.close();del shifts[channel]
 
-    def stop_playback():
-        play_generation[0]+=1;pending_live[0]=None;pending_chase[0]=None;player.halt();cloud_proxy.clear()
+    def release_playback_resources():
         if local_media[0]:local_media[0].close();local_media[0]=None
-        clean_shifts()
+        clean_shifts(force=True)
+
+    def finish_stop():
+        if not pending_stop[0]:
+            # Natural completion and a native remote Stop use the same cleanup
+            # owner as an app Stop. Never leave a finished recording protected
+            # as though its HTTP source were still playing.
+            if player.recording_id and player.stopped.is_set() and not player.isPlaying():stop_playback()
+            return
+        if not player.stopped.is_set():return
+        # OnPlayBackStopped is delivered after native closure. Keep all sources
+        # and guards through that callback, then release before a new tuner.
+        release_playback_resources();cloud_proxy.clear(stopping_cloud_sessions[0]);stopping_cloud_sessions[0]=()
+        player.finish_halt();pending_stop[0]=False
+        requested=pending_open[0];pending_open[0]=None
+        if requested:
+            try:
+                kind,payload,resume=requested
+                if kind=='live':open_live(payload)
+                elif kind=='recording':open_recording(payload,resume)
+                elif kind=='cloud':player.recording(payload['id'],payload['url'],payload['title'],True,cloud=True)
+            except (RecordingError,TimeshiftError,OSError):
+                store.set_meta('playback_status','The selected video is unavailable. Choose another channel or recording.')
+
+    def stop_playback():
+        play_generation[0]+=1;pending_live[0]=None;pending_chase[0]=None;pending_open[0]=None
+        if pending_stop[0]:return False
+        # External direct streams have no Python HTTP dependency, so their
+        # synchronous close still enforces the provider connection allowance.
+        local=bool(local_media[0] or getattr(player,'current_source',None) or getattr(player,'cloud_recording',False))
+        if local and player.isPlaying():
+            stopping_cloud_sessions[0]=cloud_proxy.session_ids()
+            pending_stop[0]=True;player.halt(asynchronous=True)
+            return False
+        player.halt();cloud_proxy.clear();release_playback_resources()
+        return True
 
     def source_for(row):
         buffer=shifts.get(row['channel_id'])
@@ -103,7 +140,7 @@ def run():
         return store.config()
 
     def stop_for_recording():
-        player.halt();pending_live[0]=None;clean_shifts()
+        return stop_playback()
 
     def open_recording(ident,resume=True):
         row=timers.get(ident)
@@ -117,7 +154,7 @@ def run():
             store.set_meta('playback_status','Waiting for the next recording segment…');return
         files=timers.files(row)
         if not entries or not files:raise RecordingError('Reconnect the recording drive, or play its verified pCloud copy.')
-        stop_playback()
+        if not stop_playback():pending_open[0]=('recording',ident,resume);return
         manifest=library.chase_manifest(ident,force_end=True)
         media=MediaServer();media.set(files[0].parent);local_media[0]=media
         player.recording(ident,media.snapshot(manifest),row['title'],resume)
@@ -136,7 +173,7 @@ def run():
             open_recording(matching['id'],False);return
         if not matching and not recorder.can_watch():
             raise RecordingError('Recordings use the available provider connections. Choose an active recording to watch it.')
-        stop_playback()
+        if not stop_playback():pending_open[0]=('live',str(ident),True);return
         if buffer and buffer.ready():player.tune(ident,url_override=buffer.media.url());return
         if experience.prefs()['timeshift']:
             buffer=Timeshift(timers,experience.prefs);buffer.start(store.config(),ident);shifts[str(ident)]=buffer
@@ -163,7 +200,10 @@ def run():
                     work_results.put(('notice','pCloud library refreshed',generation))
                 elif kind=='play-cloud':
                     ident=payload['id']
-                    url=cloud_proxy.manifest_url(ident)
+                    # Native Stop may still be reading the old capability.
+                    # Retire that selection after its stopped callback, while
+                    # retaining this next worker-created manifest.
+                    url=cloud_proxy.manifest_url(ident,retain=True)
                     work_results.put(('cloud-play',{'id':ident,'url':url,'title':cloud_library.get(ident)['title']},generation))
                 elif kind=='download-cloud':
                     options=timers.options();folder=timers.check_volume(options['folder'],options['volume'])
@@ -186,7 +226,9 @@ def run():
                     elif kind=='backup-settings':
                         maintenance.backup(payload);work_results.put(('notice','Settings backed up. Logins and video are excluded.',generation))
                     else:maintenance.diagnostics(payload);work_results.put(('notice','Diagnostics saved without credentials',generation))
+                events.emit('operation',kind=kind,outcome='complete')
             except Exception as exc:
+                events.emit('operation',kind=kind,outcome='failed')
                 message=str(exc) if isinstance(exc,(CloudError,RecordingError,MaintenanceError)) else 'The operation failed. Local recordings and settings were kept.'
                 work_results.put(('notice',message,generation))
             finally:manual_work.clear()
@@ -231,11 +273,13 @@ def run():
                 store.set_meta('update_status','Checking signed GitHub release…')
                 result=updater.check_and_stage(app_version)
                 policy.checked(True)
+                events.emit('update_check',outcome='available' if result else 'current',version=result['version'] if result else app_version)
                 store.set_meta('update_status','Downloaded '+result['version']+'; ready to install' if result else 'Up to date · '+app_version)
                 if result and policy.notify_once(result['version']):
                     xbmcgui.Dialog().notification('SofaTV update ready',result['version']+' downloaded. Open Updates to install.',time=10000)
             except Exception as exc:
                 policy.checked(False)
+                events.emit('update_check',outcome='failed')
                 store.set_meta('update_status',str(exc) if isinstance(exc,UpdateError) else 'Update check failed; installed files were kept.')
 
     def refresh_loop():
@@ -315,6 +359,7 @@ def run():
     previous_pair=None
     next_network=0
     next_status=0
+    next_sample=0
     last_revision=None
     last_minute=None
     next_recording=0
@@ -326,6 +371,7 @@ def run():
     startup_pending=True
     try:
         while not monitor.waitForAbort(.05):
+            finish_stop()
             if time.monotonic()>=next_auto:
                 next_auto=time.monotonic()+1
                 safe_update=box_idle() and not cloud.busy.is_set() and not manual_work.is_set()
@@ -340,7 +386,7 @@ def run():
                 next_recording=time.monotonic()+.5
                 shared=player.desired if player.desired in shifts and shifts[player.desired].ready() else None
                 if time.time()>1577836800:
-                    recorder.tick(store.config(),live_playing=bool(player.desired or pending_live[0]),stop_live=stop_for_recording,
+                    recorder.tick(store.config(),live_playing=bool(player.desired or pending_live[0] or pending_stop[0]),stop_live=stop_for_recording,
                                   source_for=source_for,shared_live_channel=shared)
                 else:store.set_meta('status','Waiting for the box clock. Connect to the Internet before recording.')
             if time.monotonic()>=next_status:
@@ -350,6 +396,26 @@ def run():
                 active_buffer=shifts.get(player.desired)
                 buffered=sum(entry[1] for entry in active_buffer.entries()) if active_buffer else 0
                 home.setProperty('sofatv.buffer-status',('Live pause · %s min available'%int(buffered//60)) if active_buffer else '')
+                playing=False if pending_stop[0] else player.isPlayingVideo()
+                try:position,total=(player.getTime(),player.getTotalTime()) if playing else (0,0)
+                except Exception:position,total=0,0
+                mode=('cloud' if player.cloud_recording else 'recorded') if player.recording_id else 'replay' if player.replay_mode else 'live' if player.desired else 'idle'
+                timeline=playback_timeline(mode,position,total,buffered,
+                    getattr(active_buffer,'replay_total',0),getattr(active_buffer,'replay_captured_at',0),
+                    paused=bool(playing and xbmc.getCondVisibility('Player.Paused')))
+                home.setProperty('sofatv.playback-timeline',json.dumps(timeline,separators=(',',':')))
+                if home.getProperty('sofatv.playback-overlay')=='true':xbmc.executebuiltin('NotifyAll(SofaTV,SofaTV.Playback)')
+                if time.monotonic()>=next_sample:
+                    next_sample=time.monotonic()+30
+                    sample={'buffer_seconds':buffered,'active_recordings':len(recorder.workers)}
+                    try:
+                        import shutil
+                        sample['free_mib']=shutil.disk_usage(store.directory).free/1024**2
+                        for line in Path('/proc/self/status').read_text().splitlines():
+                            if line.startswith('VmRSS:'):sample['rss_mib']=int(line.split()[1])/1024;break
+                        sample['temperature_c']=max(0,int(Path('/sys/class/thermal/thermal_zone0/temp').read_text())/1000)
+                    except (OSError,ValueError):pass
+                    events.emit('sample',**sample)
                 home.setProperty('sofatv.status',store.meta('status','Ready when you are.'))
                 home.setProperty('sofatv.configured','true' if store.config() else '')
                 revision=store.meta('revision')
@@ -390,11 +456,12 @@ def run():
                         buffer.stop(keep_error=True);buffer.source_disabled.clear()
                     buffer.tick()
                 if player.desired in shifts and shifts[player.desired].error:
-                    message=shifts[player.desired].error;player.halt(asynchronous=True)
+                    events.emit('buffer_failed',recording_active=bool(recorder.workers))
+                    message=shifts[player.desired].error;stop_playback()
                     xbmcgui.Dialog().notification('SofaTV',message,time=7000)
                 active_buffer=shifts.get(player.desired)
                 if active_buffer and active_buffer.replay_expired:return_live()
-                if pending_live[0]:
+                if pending_live[0] and not pending_stop[0]:
                     ident,deadline=pending_live[0];buffer=shifts.get(ident)
                     if buffer and buffer.ready():
                         pending_live[0]=None;player.tune(ident,url_override=buffer.media.url())
@@ -403,7 +470,7 @@ def run():
                         if buffer:buffer.close();shifts.pop(ident,None)
                         xbmcgui.Dialog().notification('SofaTV','Live pause could not start. Opening direct live TV.',time=6000)
                         player.tune(ident)
-                if pending_chase[0]:
+                if pending_chase[0] and not pending_stop[0]:
                     ident,resume=pending_chase[0];row=timers.get(ident)
                     if row:
                         available=sum(e['duration'] for e in library.segment_entries(ident))
@@ -420,7 +487,8 @@ def run():
                 while not work_results.empty():
                     action,payload,generation=work_results.get_nowait()
                     if action=='cloud-play' and generation==play_generation[0]:
-                        player.recording(payload['id'],payload['url'],payload['title'],True,cloud=True)
+                        if pending_stop[0]:pending_open[0]=('cloud',payload,True)
+                        else:player.recording(payload['id'],payload['url'],payload['title'],True,cloud=True)
                     elif action=='notice':xbmcgui.Dialog().notification('SofaTV',payload,time=7000)
                 if startup_pending and home.getProperty('sofatv.ui.ready')=='true':
                     startup_pending=False
@@ -466,7 +534,7 @@ def run():
                         duration=max(60,programmes[0]['stop']-int(time.time())) if programmes and programmes[0]['start']<=time.time() else 3600
                         title=programmes[0]['title'] if programmes and programmes[0]['start']<=time.time() else channel['name']
                         timers.record_now(channel,store.config(),duration=duration,title=title)
-                        xbmcgui.Dialog().notification('SofaTV','Recording started; open Recordings to watch or extend it.')
+                        xbmcgui.Dialog().notification('SofaTV','Recording queued; open Library to check progress or extend it.')
                     except (RecordingError,TypeError,KeyError) as exc:
                         xbmcgui.Dialog().notification('SofaTV',str(exc) if isinstance(exc,RecordingError) else 'Choose an available channel first.')
                 elif cmd['kind']=='refresh-rules':rules_requested.set()
@@ -500,20 +568,24 @@ def run():
                     try:
                         if cmd['kind']=='install-update':updater.request_install(app_version,safe)
                         else:updater.request_rollback(safe)
+                        events.emit('update_request',outcome='install' if cmd['kind']=='install-update' else 'rollback')
                         xbmc.executebuiltin('RestartApp')
                     except UpdateError as exc:
+                        events.emit('update_request',outcome='blocked')
                         restart_pending.clear()
                         auto_queued=False
                         xbmcgui.Dialog().notification('SofaTV',str(exc),time=8000)
-            player.tick()
+            if not pending_stop[0]:player.tick()
     finally:
         stop_worker.set()
-        player.halt()
+        player.halt(asynchronous=True)
+        player.stopped.wait(2)
         recorder.shutdown()
         for buffer in shifts.values():buffer.close()
         if local_media[0]:local_media[0].close()
         cloud_proxy.close()
         cloud_worker.join(12)
+        home.clearProperty('sofatv.playback-timeline')
         home.clearProperty('sofatv.service')
         home.clearProperty('sofatv.code')
         if web:

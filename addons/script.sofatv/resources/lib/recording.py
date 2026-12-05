@@ -3,6 +3,7 @@ import csv
 import fcntl
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import secrets
@@ -17,6 +18,8 @@ from urllib.parse import urlsplit
 from .core import atomic_json, clean_text, XtreamClient
 
 RESERVE_BYTES = 512 * 1024 * 1024
+from .telemetry import EventLog
+
 ACTIVE = ('scheduled', 'recording', 'interrupted', 'cancelling')
 SEGMENT_SECONDS = 15
 SEGMENT_BYTES = 64 * 1024 * 1024
@@ -196,6 +199,9 @@ class Timers:
         with self.store.connect() as db:
             db.execute('UPDATE recordings SET '+','.join(k+'=?' for k in values)+' WHERE id=?',
                        list(values.values())+[ident])
+        if 'state' in values:
+            row=self.get(ident)
+            EventLog(self.store.directory).emit('recording_state',state=values['state'],bytes=max(0,values.get('bytes',0)),late_seconds=max(0,int(time.time())-row['start']) if row and values['state']=='recording' else 0)
 
     def busy(self, within=0, now=None):
         now=int(time.time()) if now is None else now
@@ -224,10 +230,32 @@ class Timers:
              'rule_id':str(rule_id),'content_key':str(content_key)}
         with self.store.connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            previous=db.execute('SELECT * FROM recordings WHERE account=? AND channel_id=? AND event_start=? AND event_stop=?',
+                                (row['account'],row['channel_id'],start,stop)).fetchone()
+            rearm=bool(previous and previous['state'] in ('cancelled','failed','missed') and previous['bytes']==0)
+            if rearm:
+                previous=dict(previous)
+                directory=Path(previous['folder'])/('SofaTV-'+previous['id'])
+                if directory.is_symlink():raise RecordingError('The previous recording folder is invalid. Reconnect the original drive before rescheduling.')
+                try:
+                    if any(path.is_symlink() or path.stat().st_size for path in self.files(previous)):
+                        raise RecordingError('This recording has video. Keep it and use a new manual timer for another capture.')
+                except OSError:
+                    raise RecordingError('Reconnect the original recording drive before rescheduling this event.') from None
+                if db.execute("SELECT 1 FROM sqlite_master WHERE name='cloud_uploads'").fetchone():
+                    if db.execute("SELECT 1 FROM cloud_uploads WHERE recording=? LIMIT 1",(previous['id'],)).fetchone():
+                        raise RecordingError('This recording has cloud transfer history. Keep it and use a new manual timer.')
+                row['id']=previous['id'];ident=previous['id']
             rows=[dict(r) for r in db.execute("SELECT * FROM recordings WHERE state IN ('scheduled','recording','interrupted','cancelling')")]
             self._reserve(db,rows,row,options['connections'],prefer)
             try:
-                db.execute('INSERT INTO recordings('+','.join(row)+') VALUES('+','.join('?' for _ in row)+')',list(row.values()))
+                if rearm:
+                    db.execute('UPDATE recordings SET '+','.join(key+'=?' for key in row if key!='id')+' WHERE id=?',
+                               [row[key] for key in row if key!='id']+[ident])
+                    if db.execute("SELECT 1 FROM sqlite_master WHERE name='recording_library'").fetchone():
+                        db.execute('UPDATE recording_library SET position=0,total=0,part=0,watched=0,local_deleted=0,updated=? WHERE id=?',(int(time.time()),ident))
+                else:
+                    db.execute('INSERT INTO recordings('+','.join(row)+') VALUES('+','.join('?' for _ in row)+')',list(row.values()))
             except sqlite3.IntegrityError:
                 raise RecordingError('This programme already has a recording entry.') from None
         return ident
@@ -296,6 +324,12 @@ class Timers:
 
     def record_now(self, channel, config, duration=3600, title=''):
         now=int(time.time());duration=max(1,min(48*3600,int(duration)))
+        # Repeated remote Record presses refer to the existing current capture.
+        # Do not consume another subscription slot or silently extend its timer.
+        with self.store.connect() as db:
+            existing=db.execute("SELECT id FROM recordings WHERE account=? AND channel_id=? AND state IN ('scheduled','recording','interrupted') AND start<=? AND stop>? ORDER BY start LIMIT 1",
+                                (account_id(config),str(channel['id']),now,now)).fetchone()
+        if existing:return existing['id']
         return self.schedule(channel,title or channel['name'],now,now+duration,config,before=0,after=0)
 
     def cancel(self, ident):
@@ -329,13 +363,36 @@ class Capture(threading.Thread):
     def write_parts(self, directory, entries):
         atomic_json(directory/'parts.json',{'version':1,'parts':entries})
 
-    def hls_parts(self, directory):
+    def hls_offset(self, directory):
+        """Continue packet timestamps across FFmpeg retries and box restarts."""
+        try:known={e['filename']:e for e in json.loads((directory/'parts.json').read_text()).get('parts',[])}
+        except (OSError,ValueError,TypeError,KeyError):known={}
+        offset=0.0
+        for part in sorted(directory.glob('part-*.ts')):
+            if part.is_symlink() or not part.is_file() or not part.stat().st_size:continue
+            try:
+                entry=known.get(part.name,{})
+                duration=float(entry.get('duration',0)) if entry.get('closed') is True and entry.get('estimated') is not True else 0
+            except (TypeError,ValueError):duration=0
+            if not math.isfinite(duration) or not 0<duration<=48*3600:
+                duration=probe_transport_duration(part)
+            if duration is None or not math.isfinite(duration) or not 0<duration<=48*3600:
+                raise RecordingError('Existing recording timing could not be verified. Its saved video was kept.')
+            offset+=duration
+        return offset
+
+    def hls_parts(self, directory, offset=0):
+        offset=float(offset)
+        if not math.isfinite(offset) or offset<0:raise RecordingError('The recording timeline is invalid.')
         entries=[]
         try:
             with (directory/'segments.csv').open(newline='') as source:
                 for name,start,stop in csv.reader(source):
-                    name=Path(name).name;duration=float(stop)-float(start)
-                    if duration>0 and (directory/name).is_file():
+                    # FFmpeg's first CSV start remains zero even when output
+                    # packets have a reconnect offset. Do not count that offset
+                    # as video a second time in the saved HLS manifest.
+                    name=Path(name).name;duration=float(stop)-max(float(start),offset)
+                    if math.isfinite(duration) and duration>0 and (directory/name).is_file():
                         entries.append({'filename':name,'duration':duration,'closed':True,'estimated':False})
         except (OSError,ValueError):pass
         if entries:
@@ -383,12 +440,13 @@ class Capture(threading.Thread):
             if self.config.get('_source_fallback'):gaps=True
             self.timers.check_volume(self.row['folder'],self.row['volume'])
             number=max([int(p.stem.split('-')[-1]) for p in directory.glob('part-*.ts')]+[0])+1
+            offset=self.hls_offset(directory)
             pattern=directory/'part-%04d.ts'
             # Preserve compressed video/audio. Never transcode or put credential-bearing errors in logs.
             args=[str(binary),'-nostdin','-hide_banner','-loglevel','error','-n',
                   '-rw_timeout','5000000','-i',url,'-map','0:v:0?','-map','0:a?',
                   '-c','copy','-sn','-dn','-f','segment','-segment_time',str(SEGMENT_SECONDS),
-                  '-segment_format','mpegts','-reset_timestamps','1','-segment_start_number',str(number),
+                  '-segment_format','mpegts','-reset_timestamps','0','-output_ts_offset','%.6f'%offset,'-segment_start_number',str(number),
                   '-segment_list',str(directory/'segments.csv'),'-segment_list_type','csv',str(pattern)]
             process=subprocess.Popen(args,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
                                      stderr=subprocess.DEVNULL,env=environment)
@@ -404,7 +462,7 @@ class Capture(threading.Thread):
                             gaps=True;break
                         self.timers.check_volume(self.row['folder'],self.row['volume'])
                         total=sum(p.stat().st_size for p in directory.glob('part-*.ts'))
-                        self.hls_parts(directory)
+                        self.hls_parts(directory,offset=offset)
                         self.timers.update(self.row['id'],bytes=total)
                         check_at=time.monotonic()+3
             finally:
@@ -413,7 +471,7 @@ class Capture(threading.Thread):
                     try:process.wait(timeout=4)
                     except subprocess.TimeoutExpired:process.kill();process.wait()
                 total=sum(p.stat().st_size for p in directory.glob('part-*.ts'))
-                self.hls_parts(directory)
+                self.hls_parts(directory,offset=offset)
                 for empty in directory.glob('part-*.ts'):
                     if not empty.stat().st_size:empty.unlink()
             if cancelled:break
@@ -547,7 +605,8 @@ class Recorder:
                     continue
                 same_source=shared_live_channel is not None and str(row['channel_id'])==str(shared_live_channel)
                 if live_playing and not same_source and not shared_reserved and len(self.workers)+1>=capacity:
-                    stop_live();live_playing=False
+                    if stop_live() is False:continue
+                    live_playing=False
                 self.timers.update(row['id'],state='recording',message=row['message'])
                 source_config=source_for(row) if source_for else config
                 worker=Capture(self.timers,row,source_config,self.opener)

@@ -14,6 +14,7 @@ import time
 import zipfile
 from .core import atomic_json, VERSION
 from .experience import account
+from .telemetry import EventLog
 
 TABLES={'favourites':('id',),
  'channel_options':('account','id','name','number','hidden','position','epg_id'),
@@ -232,6 +233,7 @@ class Maintenance:
             with self.store.connect() as db:
                 if db.execute('SELECT 1 FROM sqlite_master WHERE name=?',(table,)).fetchone():
                     value[table+'_states']={r[0]:r[1] for r in db.execute('SELECT '+('state')+',COUNT(*) FROM '+table+' GROUP BY state')}
+        value['operational_events']=EventLog(self.store.directory).recent(80)
         # No provider URLs, account names, LAN IPs, raw logs, paths or access tokens.
         atomic_json(path,value)
         return path

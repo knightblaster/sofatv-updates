@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?><window><defaultcontrol always="true">900</defaultcontrol><coordinates><system>1</system></coordinates><controls>
+<?xml version="1.0" encoding="UTF-8"?><window><defaultcontrol>900</defaultcontrol><coordinates><system>1</system></coordinates><controls>
 <control type="image"><left>0</left><top>0</top><width>1920</width><height>1080</height><texture>background.png</texture></control>
 <control type="label" id="1"><left>72</left><top>42</top><width>400</width><height>65</height><font>font60</font><textcolor>FFF2F0E9</textcolor><label>sofa[COLOR FFD6EF91]tv[/COLOR]</label></control>
 <control type="label" id="2"><left>76</left><top>114</top><width>960</width><height>35</height><font>font13</font><textcolor>FFC1CDD0</textcolor><label>YOUR RECORDINGS · READY WHEN YOU ARE</label></control>
@@ -47,41 +47,69 @@
 <control type="textbox" id="309"><left>95</left><top>422</top><width>1135</width><height>360</height><font>font27</font><textcolor>FFC1CDD0</textcolor><label></label></control>
 <control type="image"><left>1318</left><top>300</top><width>2</width><height>565</height><texture>line.png</texture></control>
 <control type="label" id="303"><left>1364</left><top>316</top><width>478</width><height>100</height><font>font37</font><textcolor>FFF2F0E9</textcolor><label></label></control>
-<control type="textbox" id="304"><left>1368</left><top>430</top><width>468</width><height>410</height><font>font27</font><textcolor>FFC1CDD0</textcolor><label></label></control>
-<control type="button" id="600"><left>72</left><top>925</top><width>230</width><height>64</height>
- <label>Options</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+<control type="textbox" id="304"><left>1368</left><top>430</top><width>468</width><height>385</height><font>font27</font><textcolor>FFC1CDD0</textcolor><label></label><autoscroll delay="6000" time="3000" repeat="10000">true</autoscroll></control>
+<control type="label" id="305"><left>1368</left><top>840</top><width>468</width><height>36</height><font>font20_title</font><textcolor>FFD6EF91</textcolor><label></label></control>
+<control type="label" id="306"><left>1368</left><top>877</top><width>468</width><height>32</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label></label></control>
+<control type="image" id="308"><left>1368</left><top>916</top><width>468</width><height>8</height><texture>selection.png</texture></control>
+<control type="progress" id="307"><left>1368</left><top>916</top><width>468</width><height>8</height><texturebg>selection.png</texturebg><lefttexture></lefttexture><midtexture>accent.png</midtexture><righttexture></righttexture><overlaytexture></overlaytexture></control>
+<control type="button" id="607"><left>72</left><top>925</top><width>246</width><height>58</height>
+ <label>Resume</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
  <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
  <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
- <onleft>605</onleft><onright>601</onright><ondown>900</ondown><onup>900</onup></control>
-<control type="button" id="601"><left>318</left><top>925</top><width>230</width><height>64</height>
+ <onleft>713</onleft><onright>608</onright><ondown>601</ondown><onup>900</onup></control>
+<control type="button" id="608"><left>334</left><top>925</top><width>246</width><height>58</height>
+ <label>Keep</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>607</onleft><onright>609</onright><ondown>601</ondown><onup>900</onup></control>
+<control type="button" id="609"><left>596</left><top>925</top><width>246</width><height>58</height>
+ <label>Delete</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>608</onleft><onright>600</onright><ondown>601</ondown><onup>900</onup></control>
+<control type="button" id="600"><left>858</left><top>925</top><width>246</width><height>58</height>
+ <label>More</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>609</onleft><onright>712</onright><ondown>601</ondown><onup>900</onup></control>
+<control type="button" id="712"><left>1120</left><top>925</top><width>350</width><height>58</height>
+ <label>Group by series</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>600</onleft><onright>713</onright><ondown>601</ondown><onup>900</onup></control>
+<control type="button" id="713"><left>1486</left><top>925</top><width>362</width><height>58</height>
+ <label>All recordings</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>712</onleft><onright>607</onright><ondown>601</ondown><onup>900</onup></control>
+<control type="button" id="601"><left>72</left><top>995</top><width>230</width><height>56</height>
  <label>Storage</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
  <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
  <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
- <onleft>600</onleft><onright>602</onright><ondown>900</ondown><onup>900</onup></control>
-<control type="button" id="602"><left>564</left><top>925</top><width>200</width><height>64</height>
+ <onleft>605</onleft><onright>602</onright><ondown>900</ondown><onup>607</onup></control>
+<control type="button" id="602"><left>318</left><top>995</top><width>200</width><height>56</height>
  <label>Rules</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
  <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
  <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
- <onleft>601</onleft><onright>603</onright><ondown>900</ondown><onup>900</onup></control>
-<control type="button" id="603"><left>780</left><top>925</top><width>200</width><height>64</height>
+ <onleft>601</onleft><onright>603</onright><ondown>900</ondown><onup>607</onup></control>
+<control type="button" id="603"><left>534</left><top>995</top><width>230</width><height>56</height>
  <label>pCloud</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
  <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
  <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
- <onleft>602</onleft><onright>604</onright><ondown>900</ondown><onup>900</onup></control>
-<control type="button" id="604"><left>996</left><top>925</top><width>180</width><height>64</height>
+ <onleft>602</onleft><onright>604</onright><ondown>900</ondown><onup>607</onup></control>
+<control type="button" id="604"><left>780</left><top>995</top><width>200</width><height>56</height>
  <label>Search</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
  <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
  <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
- <onleft>603</onleft><onright>606</onright><ondown>900</ondown><onup>900</onup></control>
-<control type="button" id="606"><left>1192</left><top>925</top><width>260</width><height>64</height>
+ <onleft>603</onleft><onright>606</onright><ondown>900</ondown><onup>607</onup></control>
+<control type="button" id="606"><left>996</left><top>995</top><width>300</width><height>56</height>
  <label>Manual timer</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
  <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
  <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
- <onleft>604</onleft><onright>605</onright><ondown>900</ondown><onup>900</onup></control>
-<control type="button" id="605"><left>1588</left><top>925</top><width>260</width><height>64</height>
+ <onleft>604</onleft><onright>605</onright><ondown>900</ondown><onup>607</onup></control>
+<control type="button" id="605"><left>1588</left><top>995</top><width>260</width><height>56</height>
  <label>Back</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
  <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
  <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
- <onleft>606</onleft><onright>600</onright><ondown>900</ondown><onup>900</onup></control>
-<control type="label" id="30"><left>76</left><top>1010</top><width>1770</width><height>36</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label>Select a recording for playback, progress, keep and deletion options.</label></control>
+ <onleft>606</onleft><onright>601</onright><ondown>900</ondown><onup>607</onup></control>
 </controls></window>

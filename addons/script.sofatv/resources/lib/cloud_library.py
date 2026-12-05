@@ -69,28 +69,51 @@ class CloudLibrary:
         if state and state['retry']:return 'retry'
         return 'local'
 
-    def items(self, search='', limit=500):
-        """Small cached summaries only; avoids parsing every segment on a GUI thread."""
+    def page_states(self, items):
+        """Enrich one visible page, with two batch reads and no cloud requests."""
+        items=[dict(item) for item in items[:500]]
+        config=self.cloud.config()
+        if not config:return []
+        ids=[item['id'] for item in items]
+        if not ids:return []
+        placeholders=','.join('?' for _ in ids);account=identity(config)
+        with self.store.connect() as db:
+            local={row['id']:dict(row) for row in db.execute('SELECT * FROM recordings WHERE id IN ('+placeholders+')',ids)}
+            states={row['recording']:dict(row) for row in db.execute("""SELECT recording,COUNT(*) total,
+                SUM(CASE WHEN state='uploaded' AND verified=1 THEN 1 ELSE 0 END) good,
+                SUM(CASE WHEN filename LIKE 'part-%' THEN 1 ELSE 0 END) parts,
+                MAX(state='uploading') uploading,MAX(state='retry') retry
+                FROM cloud_uploads WHERE account=? AND recording IN ("""+placeholders+') GROUP BY recording',[account]+ids)}
+        for item in items:
+            try:available=bool(item['id'] in local and self.cloud.timers.files(local[item['id']]))
+            except Exception:available=False
+            state=states.get(item['id'])
+            item['state']='cloud-only' if not available else 'verified' if state and state['parts'] and state['total']==state['good'] else 'uploading' if state and state['uploading'] else 'retry' if state and state['retry'] else 'local'
+            item['available']=available
+        return items
+
+    def items(self, search='', limit=500, local_state=True):
+        """Bounded cached summaries. Group headers need no USB probes at all."""
         config=self.cloud.config()
         if not config:return []
         account=identity(config)
         with self.store.connect() as db:
             rows=db.execute('SELECT data,refreshed FROM cloud_library_summary WHERE account=? ORDER BY refreshed DESC LIMIT ?',
                             (account,max(1,min(2000,int(limit))))).fetchall()
-            states={row['recording']:dict(row) for row in db.execute("""SELECT recording,COUNT(*) total,
-                SUM(CASE WHEN state='uploaded' AND verified=1 THEN 1 ELSE 0 END) good,
-                SUM(CASE WHEN filename LIKE 'part-%' THEN 1 ELSE 0 END) parts,
-                MAX(state='uploading') uploading,MAX(state='retry') retry
-                FROM cloud_uploads WHERE account=? GROUP BY recording""",(account,))}
         results=[]
         for row in rows:
             try:
                 item=json.loads(row['data'])
                 if search and search.casefold() not in (item['title']+' '+item['channel_name']).casefold():continue
-                item['recording_state']=item['state'];item['state']=self._state(item,states)
+                item['recording_state']=item['state'];item['state']='cached'
                 item['refreshed']=row['refreshed'];results.append(item)
             except (ValueError,KeyError,TypeError):continue
-        return sorted(results,key=lambda item:item['event_start'],reverse=True)
+        results=sorted(results,key=lambda item:item['event_start'],reverse=True)
+        # The legacy caller contract permits up to 2000 results; enrich in bounded
+        # pages to stay below SQLite's parameter budget on the target runtime.
+        if local_state:
+            results=[item for offset in range(0,len(results),500) for item in self.page_states(results[offset:offset+500])]
+        return results
 
     def get(self, recording):
         config=self.cloud.config()

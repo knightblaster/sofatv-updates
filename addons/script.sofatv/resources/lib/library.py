@@ -6,7 +6,7 @@ import re
 import shutil
 import time
 
-from .recording import Timers, RecordingError, ACTIVE, RESERVE_BYTES, SEGMENT_SECONDS, probe_transport_duration
+from .recording import Timers, RecordingError, ACTIVE, RESERVE_BYTES, SEGMENT_SECONDS, probe_transport_duration, account_id
 
 FINAL=('complete','partial','cancelled','failed','missed')
 
@@ -60,6 +60,11 @@ class Library:
     def _cloud_jobs(self, ident):
         with self.store.connect() as db:
             if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cloud_uploads'").fetchone():return []
+            columns={r[1] for r in db.execute('PRAGMA table_info(cloud_uploads)')}
+            if 'account' in columns:
+                account=self._cloud_account()
+                if not account:return []
+                return [dict(r) for r in db.execute('SELECT * FROM cloud_uploads WHERE recording=? AND account=?',(ident,account))]
             return [dict(r) for r in db.execute('SELECT * FROM cloud_uploads WHERE recording=?',(ident,))]
 
     def is_verified(self, ident):
@@ -67,34 +72,103 @@ class Library:
         jobs=[j for j in self._cloud_jobs(ident) if j['filename'].startswith('part-')]
         return bool(jobs) and all(j['state']=='uploaded' and j.get('verified')==1 for j in jobs)
 
-    def items(self, view='all', search='', offset=0, limit=200):
+    def _cloud_account(self):
+        if self.cloud is not None:
+            config=self.cloud.config()
+        else:
+            try:config=json.loads((self.store.directory/'pcloud.json').read_text())
+            except (OSError,ValueError):config=None
+        if not isinstance(config,dict):return None
+        try:
+            if config['host'] not in ('api.pcloud.com','eapi.pcloud.com') or int(config['userid'])<=0:return None
+            return config['host']+':'+str(int(config['userid']))
+        except (KeyError,ValueError,TypeError):return None
+
+    def _inventory(self, db, view, search='', group_title=None):
+        """One bounded, indexed projection instead of per-item database opens."""
+        db.create_function('sofatv_fold',1,lambda value:' '.join(str(value or '').casefold().split()),deterministic=True)
+        tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         groups={'upcoming':('scheduled',),'recording':('recording','interrupted','cancelling'),
-                'recorded':('complete','partial','cancelled'), 'failed':('failed','missed')}
-        view=str(view).lower();states=groups.get(view);query=str(search).casefold().strip()
-        offset=max(0,int(offset));limit=max(1,min(500,int(limit)));where=[];args=[]
-        if states:
-            where.append('r.state IN ('+','.join('?' for _ in states)+')');args.extend(states)
-        if query:
-            where.append("LOWER(r.title||' '||r.channel_name) LIKE ? ESCAPE '\\'")
-            args.append('%'+query.replace('\\','\\\\').replace('%','\\%').replace('_','\\_')+'%')
+                'recorded':('complete','partial','cancelled'),'continue':('complete','partial','cancelled'), 'failed':('failed','missed')}
+        joins=' LEFT JOIN recording_library l ON l.id=r.id';params=[]
+        series="''";is_series='0';group_key="'title:'||r.account||':'||sofatv_fold(r.title)"
+        if 'recording_rules' in tables:
+            joins+=" LEFT JOIN recording_rules q ON q.id=r.rule_id AND q.account=r.account AND q.kind='series'"
+            series="COALESCE(q.title,'')";is_series='CASE WHEN q.id IS NOT NULL THEN 1 ELSE 0 END'
+            group_key="CASE WHEN q.id IS NOT NULL THEN 'series:'||q.account||':'||q.id ELSE 'title:'||r.account||':'||sofatv_fold(r.title) END"
+        episode="''"
+        if 'programme_metadata' in tables:
+            joins+=' LEFT JOIN channels c ON c.id=r.channel_id AND r.account=?'
+            epg='c.epg_id'
+            if 'channel_options' in tables:
+                joins+=' LEFT JOIN channel_options co ON co.id=c.id AND co.account=r.account'
+                epg="COALESCE(NULLIF(co.epg_id,''),c.epg_id)"
+            joins+=' LEFT JOIN programme_metadata m ON m.channel='+epg+' AND m.start=r.event_start'
+            params.append(account_id(self.store.config()));episode="COALESCE(m.episode_id,'')"
+        upload_select='0 AS cloud_files,0 AS cloud_good,0 AS cloud_parts,0 AS cloud_bytes,0 AS uploaded_bytes,0 AS cloud_uploading,0 AS cloud_retry,0 AS cloud_queued'
+        verified='0'
+        if 'cloud_uploads' in tables:
+            columns={r[1] for r in db.execute('PRAGMA table_info(cloud_uploads)')}
+            account=self._cloud_account()
+            # Legacy no-account fixtures can be inspected, but modern rows always
+            # require the currently linked pCloud identity before claiming a backup.
+            if 'account' not in columns or account:
+                where=' WHERE account=?' if 'account' in columns else ''
+                if where:params.append(account)
+                size='size' if 'size' in columns else '0'
+                joins+=""" LEFT JOIN (SELECT recording,COUNT(*) files,
+                    SUM(CASE WHEN state='uploaded' AND verified=1 THEN 1 ELSE 0 END) good,
+                    SUM(CASE WHEN filename LIKE 'part-%' THEN 1 ELSE 0 END) parts,
+                    SUM("""+size+""") bytes,
+                    SUM(CASE WHEN state='uploaded' AND verified=1 THEN """+size+""" ELSE 0 END) uploaded,
+                    SUM(CASE WHEN state='uploading' THEN 1 ELSE 0 END) uploading,
+                    SUM(CASE WHEN state='retry' THEN 1 ELSE 0 END) retry,
+                    SUM(CASE WHEN state='queued' THEN 1 ELSE 0 END) queued
+                    FROM cloud_uploads"""+where+" GROUP BY recording) u ON u.recording=r.id"
+                upload_select=','.join('COALESCE(u.'+a+',0) AS '+b for a,b in (
+                    ('files','cloud_files'),('good','cloud_good'),('parts','cloud_parts'),('bytes','cloud_bytes'),
+                    ('uploaded','uploaded_bytes'),('uploading','cloud_uploading'),('retry','cloud_retry'),('queued','cloud_queued')))
+                verified='(COALESCE(u.parts,0)>0 AND u.files=u.good)'
+        fields="r.*,COALESCE(l.position,0) position,COALESCE(l.total,0) total,COALESCE(l.part,0) part,COALESCE(l.watched,0) watched,COALESCE(l.keep,0) keep,COALESCE(l.local_deleted,0) local_deleted"
+        fields+=','+series+' AS series_title,'+episode+' AS episode_id,'+group_key+' AS group_key,'+is_series+' AS series,'+upload_select+','+verified+' AS cloud_verified'
+        conditions=['(COALESCE(l.local_deleted,0)=0 OR '+verified+')']
+        if view=='continue':conditions.extend(('COALESCE(l.position,0)>0','COALESCE(l.watched,0)=0'))
+        states=groups.get(str(view).lower())
+        if states:conditions.append('r.state IN ('+','.join('?' for _ in states)+')');params.extend(states)
+        search=' '.join(str(search).casefold().split())
+        if search:conditions.append("INSTR(sofatv_fold(r.title||' '||r.channel_name),?)>0");params.append(search)
+        if group_title is not None:conditions.append(group_key+'=?');params.append(str(group_title))
+        return 'SELECT '+fields+' FROM recordings r'+joins+' WHERE '+' AND '.join(conditions),params
+
+    def groups(self, view='recorded', search='', offset=0, limit=200):
+        """Globally grouped summaries; `key` can be passed to items(group_title=...)."""
+        offset=max(0,int(offset));limit=max(1,min(500,int(limit)))
         order='ASC' if view in ('upcoming','recording') else 'DESC'
         with self.store.connect() as db:
-            sql='SELECT r.* FROM recordings r'+(' WHERE '+' AND '.join(where) if where else '')+' ORDER BY r.start '+order+' LIMIT ? OFFSET ?'
-            rows=[dict(r) for r in db.execute(sql,args+[limit,offset])]
-        result=[]
+            sql,args=self._inventory(db,view,search)
+            sql="""SELECT group_key AS key,CASE WHEN MAX(series)=1 THEN MIN(series_title) ELSE MIN(title) END title,
+                COUNT(*) count,MAX(series) series,MAX(start) last_start,SUM(watched) watched,
+                SUM(CASE WHEN position>0 AND watched=0 THEN 1 ELSE 0 END) in_progress
+                FROM ("""+sql+') GROUP BY group_key ORDER BY last_start '+order+' LIMIT ? OFFSET ?'
+            return [dict(r) for r in db.execute(sql,args+[limit,offset])]
+
+    def items(self, view='all', search='', offset=0, limit=200, group_title=None):
+        offset=max(0,int(offset));limit=max(1,min(500,int(limit)))
+        order='ASC' if view in ('upcoming','recording') else 'DESC'
+        with self.store.connect() as db:
+            sql,args=self._inventory(db,view,search,group_title)
+            rows=[dict(r) for r in db.execute(sql+(' ORDER BY COALESCE(l.updated,0) DESC,r.start DESC' if view=='continue' else ' ORDER BY r.start '+order)+' LIMIT ? OFFSET ?',args+[limit,offset])]
         for row in rows:
-            if query and query not in (row['title']+' '+row['channel_name']).casefold():continue
-            progress=self.progress(row['id']);verified=self.is_verified(row['id'])
-            if progress['local_deleted'] and not verified:continue
             try:files=self.timers.files(row)
             except (RecordingError,OSError):files=[]
-            row.update(progress);row['available']=bool(files);row['files']=[str(p) for p in files]
-            row['cloud_verified']=verified
+            row['watched']=bool(row['watched']);row['keep']=bool(row['keep']);row['cloud_verified']=bool(row['cloud_verified'])
+            row['available']=bool(files);row['files']=[str(p) for p in files]
+            verified=row['cloud_verified']
+            row['cloud_progress']={'files':row['cloud_files'],'verified':row['cloud_good'],'bytes':row['cloud_bytes'],'uploaded_bytes':row['uploaded_bytes']}
+            row['cloud_status']='verified' if verified and files else 'cloud-only' if verified else 'uploading' if row['cloud_uploading'] else 'retry' if row['cloud_retry'] else 'queued' if row['cloud_queued'] else 'local' if files else 'unavailable'
             row['storage']='Local + pCloud' if files and verified else 'pCloud only' if verified else 'Local' if files else 'Drive unavailable' if row['bytes'] else 'No video'
             row['duration']=max(0,row['event_stop']-row['event_start'])
-            result.append(row)
-        if view in ('upcoming','recording'):return sorted(result,key=lambda r:r['start'])
-        return sorted(result,key=lambda r:r['start'],reverse=True)
+        return rows
 
     def delete(self, ident, allow_kept=False):
         row=self.timers.get(ident)

@@ -1,0 +1,33 @@
+name: Host QA
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: host-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2, pinned
+        with:
+          persist-credentials: false
+      - name: Install host test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg openssl python3-pil
+      - name: Compile application and QA tools
+        run: /usr/bin/python3 -m compileall -q addons/script.sofatv tools/qa
+      - name: Run host, HTTP integration and QA harness tests
+        run: nice -n 10 ionice -c 3 /usr/bin/python3 -m unittest discover -s tests -v
+      - name: Check delivery boundaries
+        run: |
+          test ! -d addons/service.sofatv.qa
+          test ! -d image-seed
+          /usr/bin/python3 tools/qa/check_delivery.py --source .

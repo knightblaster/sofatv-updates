@@ -131,8 +131,10 @@ class Experience:
         if not query:return result
         result['channels']=self.channels(search=query,limit=limit)
         sql,args=self._query()
+        # Keep channel mapping before the programme lookup. Reordering this join
+        # can scan the entire guide per channel because epg_id includes overrides.
         with self.store.connect() as db:
-            result['programmes']=[dict(r) for r in db.execute('''SELECT p.*,x.id AS channel_id,x.name AS channel_name FROM programmes p JOIN ('''+sql+''') x ON x.epg_id=p.channel WHERE p.stop>? AND (p.title LIKE ? ESCAPE '\\' OR p.description LIKE ? ESCAPE '\\') ORDER BY p.start LIMIT ?''',args+[int(time.time()),self._escape(query),self._escape(query),int(limit)])]
+            result['programmes']=[dict(r) for r in db.execute('''SELECT p.*,x.id AS channel_id,x.name AS channel_name FROM ('''+sql+''') x CROSS JOIN programmes p WHERE p.channel=x.epg_id AND p.stop>? AND (p.title LIKE ? ESCAPE '\\' OR p.description LIKE ? ESCAPE '\\') ORDER BY p.start LIMIT ?''',args+[int(time.time()),self._escape(query),self._escape(query),int(limit)])]
             if db.execute("SELECT 1 FROM sqlite_master WHERE name='recordings'").fetchone():
                 result['recordings']=[dict(r) for r in db.execute("SELECT * FROM recordings WHERE account=? AND title LIKE ? ESCAPE '\\' ORDER BY event_start DESC LIMIT ?",(account(self.store),self._escape(query),int(limit)))]
         return result

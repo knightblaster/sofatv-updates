@@ -1,0 +1,8 @@
+Day,Local date,Observed hours,Build hash,TV alias,Network mode,Viewing hours,Recording hours,Eligible timers,Missed eligible timers,Partial recordings with explained source failure,Crashes,Hangs,Max RSS MiB,Storage free GiB,Max temperature C,Thermal throttling,Cloud verified files,Cloud retry failures,OTA outcome,Incident evidence,Status
+1,,,,,,,,,,,,,,,,,,,,,not_run
+2,,,,,,,,,,,,,,,,,,,,,not_run
+3,,,,,,,,,,,,,,,,,,,,,not_run
+4,,,,,,,,,,,,,,,,,,,,,not_run
+5,,,,,,,,,,,,,,,,,,,,,not_run
+6,,,,,,,,,,,,,,,,,,,,,not_run
+7,,,,,,,,,,,,,,,,,,,,,not_run

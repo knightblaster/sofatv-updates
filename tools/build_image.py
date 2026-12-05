@@ -42,6 +42,8 @@ def build(base,output,work,private_pcloud=None):
         raise ValueError('The official base image does not match the pinned SHA256 checksum.')
     output.parent.mkdir(parents=True,exist_ok=True)
     work.mkdir(parents=True,exist_ok=True)
+    if private_pcloud:
+        output.parent.chmod(0o700);work.chmod(0o700)
     image=work/'sofatv.img'
     storage=work/'storage.ext4'
     regular_file(image);regular_file(storage)
@@ -113,7 +115,7 @@ def build(base,output,work,private_pcloud=None):
             shutil.copyfileobj(src,dst,1024*1024)
     checksum=digest(output)
     output.with_name(output.name+'.sha256').write_text(checksum+'  '+output.name+'\n')
-    manifest={'name':'SofaTV','version':'1.0.0-rc.1','app_version':'0.99.1','target':'Raspberry Pi 5',
+    manifest={'name':'SofaTV','version':'1.5.0-rc.1','app_version':'1.4.91','target':'Raspberry Pi 5',
               'base':BASE_NAME,'base_sha256':BASE_SHA256,'boot_partition_sha256':boot_hash,
               'image_sha256':checksum,'compressed_bytes':output.stat().st_size,
               'image_bytes':image.stat().st_size,'storage_bytes':size,
