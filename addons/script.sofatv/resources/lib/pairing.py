@@ -46,7 +46,7 @@ class PairingGate:
             return secrets.compare_digest(str(code),self.code)
 
 
-def make_server(address, store, gate, web_file, on_config, auth_factory):
+def make_server(address, store, gate, web_file, on_config, auth_factory, on_cloud=None):
     page = Path(web_file).read_bytes()
 
     class Handler(BaseHTTPRequestHandler):
@@ -93,7 +93,7 @@ def make_server(address, store, gate, web_file, on_config, auth_factory):
             self.reply(200,page,'text/html; charset=utf-8')
 
         def do_POST(self):
-            if self.path != '/api/setup':
+            if self.path not in ('/api/setup','/api/cloud') or (self.path=='/api/cloud' and on_cloud is None):
                 return self.reply(404,{'error':'Not found'})
             if not self.valid_host() or self.headers.get('Origin','http://'+self.headers.get('Host','')) != 'http://'+self.headers.get('Host',''):
                 return self.reply(403,{'error':'Use the address shown on your television.'})
@@ -115,12 +115,15 @@ def make_server(address, store, gate, web_file, on_config, auth_factory):
                 if not gate.active():
                     return self.reply(403,{'error':'Open Setup on the television to continue.'})
                 try:
-                    config = validate_config(values)
-                    auth_factory(config).authenticate()
-                    on_config(config)
+                    if self.path=='/api/cloud':
+                        on_cloud({k:values[k] for k in ('host','token','token_type') if k in values})
+                    else:
+                        config = validate_config(values)
+                        auth_factory(config).authenticate()
+                        on_config(config)
                     gate.close()
                 except (ValueError,ProviderError) as exc:
-                    return self.reply(400,{'error':str(exc)})
+                    return self.reply(400,{'error':'Unable to link pCloud. Check the account connection and try again.' if self.path=='/api/cloud' else str(exc)})
                 except Exception:
                     return self.reply(500,{'error':'Unable to save the account. Please try again.'})
             self.reply(200,{'ok':True})

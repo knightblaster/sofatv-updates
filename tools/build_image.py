@@ -33,7 +33,7 @@ def regular_file(path):
         raise ValueError('Only regular workspace files are accepted; devices are never opened.')
 
 
-def build(base,output,work):
+def build(base,output,work,private_pcloud=None):
     base,output,work=Path(base).resolve(),Path(output).resolve(),Path(work).resolve()
     regular_file(base);regular_file(output)
     if not output.name.endswith('.img.gz'):
@@ -64,6 +64,26 @@ def build(base,output,work):
     seed=SOURCE/'image-seed'
     assert not (seed/'.please_resize_me').exists()
     assert not list(seed.rglob('provider.json')),'Release seed must not contain credentials'
+    assert not list(seed.rglob('pcloud.json')),'Public seed must not contain pCloud credentials'
+    if private_pcloud:
+        # Personalized images are local-only. Never put secrets in the reusable source seed.
+        if 'private' not in output.name.lower():
+            raise ValueError('A personalized image filename must contain private.')
+        import sys
+        sys.path.insert(0,str(SOURCE/'addons/script.sofatv'))
+        from resources.lib.cloud import validate_config
+        values=json.loads(Path(private_pcloud).read_text())
+        config=validate_config(values);config['userid']=int(values['userid'])
+        if config['userid']<=0:raise ValueError('Verified pCloud identity required')
+        private_seed=work/'private-seed'
+        shutil.rmtree(private_seed,ignore_errors=True)
+        shutil.copytree(seed,private_seed)
+        private_seed.chmod(0o700)
+        seed=private_seed
+        profile=seed/'.kodi/userdata/addon_data/script.sofatv'
+        profile.mkdir(parents=True,exist_ok=True,mode=0o700)
+        fd=os.open(profile/'pcloud.json',os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
+        with os.fdopen(fd,'w') as f:json.dump(config,f)
     size=2*1024**3
     with open(storage,'wb') as f:f.truncate(size)
     subprocess.run(['mkfs.ext4','-F','-q','-m','0','-L','STORAGE','-U',storage_uuid,
@@ -93,13 +113,16 @@ def build(base,output,work):
             shutil.copyfileobj(src,dst,1024*1024)
     checksum=digest(output)
     output.with_name(output.name+'.sha256').write_text(checksum+'  '+output.name+'\n')
-    manifest={'name':'SofaTV','version':'0.2.0-preview','target':'Raspberry Pi 5',
+    manifest={'name':'SofaTV','version':'0.3.0-preview','target':'Raspberry Pi 5',
               'base':BASE_NAME,'base_sha256':BASE_SHA256,'boot_partition_sha256':boot_hash,
               'image_sha256':checksum,'compressed_bytes':output.stat().st_size,
               'image_bytes':image.stat().st_size,'storage_bytes':size,
-              'credentials_included':False,'hardware_boot_tested':False,
+              'credentials_included':bool(private_pcloud),'hardware_boot_tested':False,
               'storage_expands_to_card':False,'minimum_card':'8 GB recommended; 16 GB or larger preferred'}
     output.with_name('build-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+    if private_pcloud:
+        output.chmod(0o600)
+        shutil.rmtree(private_seed)
     print(json.dumps(manifest,indent=2),flush=True)
 
 
@@ -108,5 +131,6 @@ if __name__=='__main__':
     parser.add_argument('--base',required=True)
     parser.add_argument('--output',required=True)
     parser.add_argument('--work',required=True)
+    parser.add_argument('--private-pcloud-config',help='Local-only verified credentials; output filename must contain private')
     args=parser.parse_args()
-    build(args.base,args.output,args.work)
+    build(args.base,args.output,args.work,args.private_pcloud_config)

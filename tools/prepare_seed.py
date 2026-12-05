@@ -8,7 +8,7 @@ if base.resolve()!=skin.resolve():
 for p in skin.rglob('*.xml'):
  p.write_text(p.read_text().replace('skin.estuary','skin.sofatv'),encoding='utf-8')
 p=skin/'addon.xml'
-r=E.parse(p);r.getroot().set('name','SofaTV Shell');r.getroot().set('version','0.2.0');r.getroot().set('provider-name','SofaTV; Estuary by phil65 and Ichabod Fletchman')
+r=E.parse(p);r.getroot().set('name','SofaTV Shell');r.getroot().set('version','0.3.0');r.getroot().set('provider-name','SofaTV; Estuary by phil65 and Ichabod Fletchman')
 r.write(p,encoding='utf-8',xml_declaration=True)
 (skin/'xml/Home.xml').write_text('''<?xml version="1.0" encoding="UTF-8"?><window>
 <defaultcontrol>10</defaultcontrol><onload>RunScript(script.sofatv)</onload><controls>
@@ -54,9 +54,9 @@ CREATE UNIQUE INDEX ix_addonlinkrepo_1 ON addonlinkrepo(idAddon,idRepo);
 CREATE UNIQUE INDEX ix_addonlinkrepo_2 ON addonlinkrepo(idRepo,idAddon);
 CREATE UNIQUE INDEX idxUpdate_rules ON update_rules(addonID,updateRule);
 CREATE UNIQUE INDEX idxPackage ON package(filename);
-INSERT INTO installed(addonID,enabled,installDate) VALUES('script.sofatv',1,'2026-11-27 00:00:00');
-INSERT INTO installed(addonID,enabled,installDate) VALUES('skin.sofatv',1,'2026-11-27 00:00:00');
-INSERT INTO installed(addonID,enabled,installDate) VALUES('tools.ffmpeg-tools',1,'2026-11-27 00:00:00');
+INSERT INTO installed(addonID,enabled,installDate) VALUES('script.sofatv',1,'2026-12-05 00:00:00');
+INSERT INTO installed(addonID,enabled,installDate) VALUES('skin.sofatv',1,'2026-12-05 00:00:00');
+INSERT INTO installed(addonID,enabled,installDate) VALUES('tools.ffmpeg-tools',1,'2026-12-05 00:00:00');
 ''');db.commit();db.close()
 for binary in (root/'addons/tools.ffmpeg-tools/bin').iterdir():
  binary.chmod(0o755)

@@ -162,6 +162,21 @@ class Updates:
             return None
         if not meta['url'].startswith('https://github.com/'+repo+'/releases/download/'):
             raise UpdateError('The package belongs to a different update repository.')
+        # Polling must not fetch the same multi-megabyte ZIP every time. Trust
+        # the freshly fetched signed manifest, then check the local bytes. The
+        # unchanged v0.2 boot helper still re-verifies these files on activation.
+        package=self.data/('bundle-'+meta['version']+'.zip')
+        staged=self.staged()
+        if isinstance(staged,dict) and staged.get('version')==meta['version']:
+            try:
+                reusable=(package.stat().st_size==int(meta['bytes'])
+                          and file_hash(package)==meta['sha256'])
+            except OSError:
+                reusable=False
+            if reusable:
+                (self.data/'manifest.json').write_bytes(raw)
+                (self.data/'manifest.sig').write_bytes(signature)
+                return meta
         blob=self.fetch(meta['url'],int(meta['bytes']))
         return self.stage(raw,signature,blob,current)
 

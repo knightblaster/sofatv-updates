@@ -17,7 +17,9 @@ sys.path.insert(0,str(ROOT/'resources'/'vendor'))
 from resources.lib.core import Store, XtreamClient, ProviderError, import_epg
 from resources.lib.pairing import PairingGate, make_server
 from resources.lib.recording import Timers, Recorder, RecordingError
-from resources.lib.ota import Updates, UpdateError
+from resources.lib.ota import Updates, UpdateError, read_json
+from resources.lib.cloud import Cloud, CloudError
+from resources.lib.update_policy import UpdatePolicy
 
 
 class TelevisionPlayer(xbmc.Player):
@@ -113,8 +115,23 @@ def run():
     player = TelevisionPlayer(store)
     timers=Timers(store)
     recorder=Recorder(timers)
+    cloud=Cloud(store,timers)
+    restart_pending=threading.Event()
     updater=Updates(os.environ.get('SOFATV_HELPER_ROOT','/storage/.config/sofatv'))
     app_version=xbmcaddon.Addon().getAddonInfo('version')
+    policy=UpdatePolicy(store,app_version)
+
+    def box_idle():
+        return not recorder.workers and not timers.busy(within=600) and not player.desired and not player.isPlaying()
+
+    def upload_idle():
+        return not restart_pending.is_set() and box_idle()
+
+    def save_cloud(values):
+        try:
+            cloud.set_config(values)
+        except CloudError as exc:
+            raise ProviderError(str(exc)) from None
 
     def save_config(config):
         with mutation:
@@ -126,23 +143,22 @@ def run():
             refresh_requested.set()
 
     def update_loop():
-        next_check=0
         while not stop_worker.wait(2):
             if not updater.repo():
                 continue
-            if not update_requested.is_set() and time.monotonic()<next_check:
-                continue
-            if timers.busy(within=600):
-                store.set_meta('update_status','Waiting until the recording is finished')
+            if not policy.due(requested=update_requested.is_set(),blocked=timers.busy(within=600) or cloud.uploading.is_set()):
                 continue
             update_requested.clear()
             try:
                 store.set_meta('update_status','Checking signed GitHub release…')
                 result=updater.check_and_stage(app_version)
+                policy.checked(True)
                 store.set_meta('update_status','Downloaded '+result['version']+'; ready to install' if result else 'Up to date · '+app_version)
+                if result and policy.notify_once(result['version']):
+                    xbmcgui.Dialog().notification('SofaTV update ready',result['version']+' downloaded. Open Updates to install.',time=10000)
             except Exception as exc:
+                policy.checked(False)
                 store.set_meta('update_status',str(exc) if isinstance(exc,UpdateError) else 'Update check failed; installed files were kept.')
-            next_check=time.monotonic()+6*3600
 
     def refresh_loop():
         next_catalog = next_guide = 0
@@ -201,12 +217,14 @@ def run():
     web=None
     try:
         web=make_server(('0.0.0.0',8765),store,gate,
-            ROOT/'resources'/'web'/'index.html',save_config,XtreamClient)
+            ROOT/'resources'/'web'/'index.html',save_config,XtreamClient,on_cloud=save_cloud)
         threading.Thread(target=web.serve_forever,daemon=True).start()
     except OSError:
         store.set_meta('status','Phone setup is unavailable. Use Enter account with remote in Settings.')
     worker=threading.Thread(target=refresh_loop,daemon=True)
     worker.start()
+    cloud_worker=threading.Thread(target=cloud.run,args=(stop_worker,upload_idle),daemon=True)
+    cloud_worker.start()
     threading.Thread(target=update_loop,daemon=True).start()
     refresh_requested.set()
     home.setProperty('sofatv.service','ready')
@@ -217,8 +235,17 @@ def run():
     last_minute=None
     next_recording=0
     healthy_marked=False
+    auto_queued=False
+    next_auto=0
     try:
         while not monitor.waitForAbort(.05):
+            if time.monotonic()>=next_auto:
+                next_auto=time.monotonic()+1
+                safe_update=box_idle() and not cloud.uploading.is_set()
+                activation=read_json(updater.data/'activation.json',{})
+                if not auto_queued and policy.should_auto_install(updater.staged(),safe_update,activation):
+                    store.command('install-update')
+                    auto_queued=True
             if not healthy_marked and home.getProperty('sofatv.ui.ready')=='true':
                 updater.mark_healthy(app_version)
                 healthy_marked=True
@@ -263,7 +290,7 @@ def run():
             for cmd in commands:
                 if cmd['kind']=='refresh':
                     refresh_requested.set()
-                elif cmd['kind']=='pair':
+                elif cmd['kind'] in ('pair','pair-cloud'):
                     gate.arm();next_network=0
                 elif cmd['kind']=='play':
                     if recorder.can_watch():
@@ -288,17 +315,21 @@ def run():
                 elif cmd['kind']=='check-update':
                     update_requested.set()
                 elif cmd['kind'] in ('install-update','rollback-update'):
-                    safe=not recorder.workers and not timers.busy(within=600) and not player.isPlaying()
+                    restart_pending.set()
+                    safe=box_idle() and not cloud.uploading.is_set()
                     try:
                         if cmd['kind']=='install-update':updater.request_install(app_version,safe)
                         else:updater.request_rollback(safe)
                         xbmc.executebuiltin('RestartApp')
                     except UpdateError as exc:
+                        restart_pending.clear()
+                        auto_queued=False
                         xbmcgui.Dialog().notification('SofaTV',str(exc),time=8000)
             player.tick()
     finally:
         stop_worker.set()
         recorder.shutdown()
+        cloud_worker.join(12)
         home.clearProperty('sofatv.service')
         home.clearProperty('sofatv.code')
         if web:

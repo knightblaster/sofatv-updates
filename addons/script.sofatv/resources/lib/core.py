@@ -15,7 +15,7 @@ from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 
-VERSION = '0.2.0'
+VERSION = '0.3.0'
 MAX_JSON = 32 * 1024 * 1024
 MAX_EPG = 64 * 1024 * 1024
 
@@ -144,7 +144,7 @@ class Store:
             db.execute('INSERT OR REPLACE INTO meta VALUES(?,?)', (key, str(value)))
 
     def command(self, kind, payload=''):
-        if kind not in ('refresh','play','stop','pair','configure','play-recording','check-update','install-update','rollback-update'):
+        if kind not in ('refresh','play','stop','pair','configure','play-recording','check-update','install-update','rollback-update','pair-cloud'):
             raise ValueError('Unknown command')
         with self.connect() as db:
             # Switching quickly should replace queued tuning requests, not play each one.

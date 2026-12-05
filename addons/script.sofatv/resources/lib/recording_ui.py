@@ -3,6 +3,9 @@ import time
 import xbmc
 import xbmcgui
 from .recording import Timers, RecordingError, ACTIVE
+from .cloud import Cloud, CloudError
+from .update_policy import UpdatePolicy
+import xbmcaddon
 
 
 def local_stamp(stamp):
@@ -66,7 +69,8 @@ def show_recordings(window):
     rows=sorted(rows,key=lambda r:(0 if r['state'] in ACTIVE else 1,r['start']))[:150]
     choices=['Schedule selected channel from guide','Schedule selected channel manually',
              'Recording folder: '+(options['folder'] or 'Choose a USB drive folder'),
-             'Provider connection limit: '+str(options['connections'])]
+             'Provider connection limit: '+str(options['connections']),
+             'pCloud uploads: '+('Connected' if Cloud(window.store,timers).options()['connected'] else 'Not linked')]
     choices.extend('%s · %s · %s'%(r['state'].upper(),local_stamp(r['event_start']),r['title']) for r in rows)
     selected=xbmcgui.Dialog().select('Recordings',choices)
     try:
@@ -81,14 +85,20 @@ def show_recordings(window):
             chosen=xbmcgui.Dialog().select('Connections your provider permits',['1','2','3','4'],
                                           preselect=options['connections']-1)
             if chosen>=0:timers.set_connections(chosen+1)
-        elif selected>=4:
-            row=rows[selected-4]
+        elif selected==4:
+            show_cloud(window)
+        elif selected>=5:
+            row=rows[selected-5]
             if row['state'] in ACTIVE:
                 if xbmcgui.Dialog().yesno('Cancel recording?',row['title']+'[CR]Recorded parts, if any, will be kept.'):
                     timers.cancel(row['id'])
             else:
                 files=timers.files(row)
                 message=row['title']+'[CR]'+row['state'].upper()+'[CR]'+row['message']
+                jobs=Cloud(window.store,timers).jobs(row['id'])
+                if jobs:
+                    uploaded=sum(j['state']=='uploaded' for j in jobs)
+                    message+='[CR]pCloud: %s/%s files uploaded'%(uploaded,len(jobs))
                 if files and xbmcgui.Dialog().yesno('Play recording?',message):
                     window.store.command('play-recording',row['id'])
                 elif not files:
@@ -99,9 +109,11 @@ def show_recordings(window):
 
 def show_updates(window, updates):
     staged=updates.staged()
+    policy=UpdatePolicy(window.store,xbmcaddon.Addon().getAddonInfo('version'))
     choices=['Check and download updates','Install downloaded update'+(' · '+staged['version'] if staged else ''),
              'GitHub repository: '+(updates.repo() or 'Not configured'),
-             'Restore previous app version']
+             'Restore previous app version',
+             'Install automatically when idle: '+('On' if policy.auto_install_enabled() else 'Off')]
     selected=xbmcgui.Dialog().select('Updates · '+window.store.meta('update_status','Ready'),choices)
     if selected==0:
         window.store.command('check-update')
@@ -118,3 +130,33 @@ def show_updates(window, updates):
     elif selected==3:
         if xbmcgui.Dialog().yesno('Restore previous app?','The app will restart using the saved previous version. Recordings and settings stay on the box.'):
             window.store.command('rollback-update')
+    elif selected==4:
+        enable=not policy.auto_install_enabled()
+        if not enable or xbmcgui.Dialog().yesno('Automatic app updates?',
+            'Signed updates install when playback is stopped and no recording is active or due within ten minutes. The app restarts. Settings and USB recordings stay on the box.'):
+            policy.set_auto_install(enable)
+
+
+def show_cloud(window):
+    cloud=Cloud(window.store,Timers(window.store));options=cloud.options()
+    choices=['Link / relink pCloud with computer',
+             ('Pause uploads' if options['enabled'] else 'Enable uploads'),
+             'Retry pending uploads now','Disconnect pCloud']
+    selected=xbmcgui.Dialog().select('pCloud · '+options['status'],choices)
+    try:
+        if selected==0:
+            window.store.command('pair-cloud')
+            window.setProperty('sofatv.setup','true')
+            window.setFocusId(406)
+            xbmcgui.Dialog().ok('Link pCloud',
+                'Use the pCloud linking tool on your computer.[CR]Enter this TV’s network address and the new six-digit setup code shown after closing this message.[CR]Finished recordings upload to SofaTV Recordings when idle. Keep your USB drive attached.')
+        elif selected==1:
+            cloud.set_enabled(not options['enabled'])
+        elif selected==2:
+            cloud.retry_now()
+            xbmcgui.Dialog().notification('SofaTV','Uploads retry when playback and recordings are stopped.')
+        elif selected==3 and xbmcgui.Dialog().yesno('Disconnect pCloud?',
+                'Local recordings and cloud copies are kept. This removes the saved login from this box.'):
+            cloud.disconnect()
+    except CloudError as exc:
+        xbmcgui.Dialog().ok('pCloud',str(exc))

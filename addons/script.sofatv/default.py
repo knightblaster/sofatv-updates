@@ -15,6 +15,7 @@ from resources.lib.core import Store, clean_text, XtreamClient, ProviderError, v
 from resources.lib.recording_ui import show_recordings, show_updates, schedule
 from resources.lib.recording import Timers
 from resources.lib.ota import Updates
+from resources.lib.network import open_network_settings
 
 
 def open_store():
@@ -46,7 +47,8 @@ class Television(xbmcgui.WindowXML):
         self.setProperty('sofatv.setup','true' if not self.store.config() else '')
         self.populate_groups()
         self.populate_channels()
-        self.setFocusId(200 if self.store.count() else (405 if self.store.config() else 406))
+        network_ready=bool(xbmc.getIPAddress() and xbmc.getIPAddress() not in ('0.0.0.0','127.0.0.1'))
+        self.setFocusId(200 if self.store.count() else (405 if self.store.config() else (406 if network_ready else 411)))
         self.home.setProperty('sofatv.ui.ready','true')
 
     def populate_groups(self):
@@ -178,10 +180,16 @@ class Television(xbmcgui.WindowXML):
             self.setFocusId(405)
         elif control_id==408:
             self.remote_setup()
+        elif control_id==411:
+            self.network_setup()
+
+    def network_setup(self):
+        open_network_settings(xbmcgui.Dialog(),xbmc.executebuiltin,
+                              recording_busy=Timers(self.store).busy(within=600))
 
     def settings(self):
         choices=['Set up / change account with phone','Enter account with remote','Refresh channels and guide',
-                 'Picture: faster HD or 4K output','Display, audio and remote settings','Network settings','Reboot box','Shut down box']
+                 'Picture: faster HD or 4K output','Display, audio and remote settings','Wi-Fi / Ethernet setup','Reboot box','Shut down box']
         selected=xbmcgui.Dialog().select('SofaTV settings',choices)
         if selected==0:
             self.store.command('pair');self.setProperty('sofatv.setup','true')
@@ -201,7 +209,7 @@ class Television(xbmcgui.WindowXML):
         elif selected==4:
             xbmc.executebuiltin('ActivateWindow(settings)')
         elif selected==5:
-            xbmc.executebuiltin('RunScript(service.libreelec.settings)')
+            self.network_setup()
         elif selected in (6,7) and xbmcgui.Dialog().yesno('SofaTV','Restart the box?' if selected==6 else 'Shut down? Disconnect and reconnect power to turn it on again.'):
             if Timers(self.store).busy(within=600):
                 xbmcgui.Dialog().ok('Recording is due','A recording is active or due within ten minutes. Cancel it in Recordings before shutting down.')

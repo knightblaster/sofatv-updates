@@ -26,8 +26,8 @@ def button(ident,x,y,w,text,left,right,down=100,visible=''):
     <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
     <onleft>{left}</onleft><onright>{right}</onright><ondown>{down}</ondown><onup>{down}</onup>{visible}</control>'''
 
-def textbox(ident,x,y,w,h,text='',font='font27',colour='FFAFBDC0'):
-    return f'<control type="textbox" id="{ident}"><left>{x}</left><top>{y}</top><width>{w}</width><height>{h}</height><font>{font}</font><textcolor>{colour}</textcolor><label>{escape(text)}</label></control>'
+def textbox(ident,x,y,w,h,text='',font='font27',colour='FFAFBDC0',extra=''):
+    return f'<control type="textbox" id="{ident}"><left>{x}</left><top>{y}</top><width>{w}</width><height>{h}</height><font>{font}</font><textcolor>{colour}</textcolor><label>{escape(text)}</label>{extra}</control>'
 
 xml=['''<?xml version="1.0" encoding="UTF-8"?><window>
 <defaultcontrol always="true">200</defaultcontrol><coordinates><system>1</system></coordinates><controls>''']
@@ -73,13 +73,15 @@ xml+=[label(20,110,265,1000,150,'A little setup.[CR]Then, feet up.','font60'),
        textbox(21,116,455,990,150,'Scan the code with your phone.[CR]Enter your provider details once, then pick up the remote.','font32'),
        label(22,116,625,1050,55,'$INFO[Window(Home).Property(sofatv.address)]','font37','FFD6EF91'),
        label(23,116,698,1000,60,'Setup code: $INFO[Window(Home).Property(sofatv.code)]','font45'),
-       textbox(24,116,780,980,70,'Phone and TV must be on the same home network. No address? Check the Ethernet cable.','font20_title'),
-       image(1290,275,500,500,'white'),
-       '<control type="image"><left>1306</left><top>291</top><width>468</width><height>468</height><aspectratio>keep</aspectratio><texture>$INFO[Window(Home).Property(sofatv.qr)]</texture></control>',
+       textbox(24,116,780,980,70,'Phone and TV must use the same home network.[CR]No address? Choose Wi-Fi / network setup below.','font20_title'),
+       image(1290,275,500,500,'white','<visible>!String.IsEmpty(Window(Home).Property(sofatv.qr))</visible>'),
+       '<control type="image"><left>1306</left><top>291</top><width>468</width><height>468</height><aspectratio>keep</aspectratio><texture>$INFO[Window(Home).Property(sofatv.qr)]</texture><visible>!String.IsEmpty(Window(Home).Property(sofatv.qr))</visible></control>',
+       textbox(26,1290,390,500,300,'Connect this box first.[CR][CR]Choose Wi-Fi / network setup, or plug in Ethernet.','font32',extra='<visible>String.IsEmpty(Window(Home).Property(sofatv.qr))</visible>'),
        label(25,1288,792,510,60,'Your sofa is waiting.','font32','FFAFBDC0','<align>center</align>'),
-       button(406,116,872,260,'New setup code',408,407,408),
-       button(407,394,872,200,'Close',406,408,408,'<visible>String.IsEqual(Window(Home).Property(sofatv.configured),true)</visible>'),
-       button(408,616,872,470,'Enter account with remote',407,406,406)]
+       button(411,116,872,380,'Wi-Fi / network setup',408,406,406),
+       button(406,514,872,260,'New setup code',411,407,411),
+       button(407,792,872,180,'Close',406,408,411,'<visible>String.IsEqual(Window(Home).Property(sofatv.configured),true)</visible>'),
+       button(408,990,872,470,'Enter account with remote',407,411,411)]
 xml+=['</control>',image(72,967,1776,2,'line'),
       label(30,76,987,1120,40,'$INFO[Window(Home).Property(sofatv.status)]','font13','FFAFBDC0'),
       label(31,1210,987,630,40,'OK  Watch     Menu / long OK  Favourite','font13','FFAFBDC0','<align>right</align>'),

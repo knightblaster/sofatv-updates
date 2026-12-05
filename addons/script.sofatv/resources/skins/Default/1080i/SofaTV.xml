@@ -77,25 +77,31 @@
 <control type="textbox" id="21"><left>116</left><top>455</top><width>990</width><height>150</height><font>font32</font><textcolor>FFAFBDC0</textcolor><label>Scan the code with your phone.[CR]Enter your provider details once, then pick up the remote.</label></control>
 <control type="label" id="22"><left>116</left><top>625</top><width>1050</width><height>55</height><font>font37</font><textcolor>FFD6EF91</textcolor><label>$INFO[Window(Home).Property(sofatv.address)]</label></control>
 <control type="label" id="23"><left>116</left><top>698</top><width>1000</width><height>60</height><font>font45</font><textcolor>FFF2F0E9</textcolor><label>Setup code: $INFO[Window(Home).Property(sofatv.code)]</label></control>
-<control type="textbox" id="24"><left>116</left><top>780</top><width>980</width><height>70</height><font>font20_title</font><textcolor>FFAFBDC0</textcolor><label>Phone and TV must be on the same home network. No address? Check the Ethernet cable.</label></control>
-<control type="image"><left>1290</left><top>275</top><width>500</width><height>500</height><texture>white.png</texture></control>
-<control type="image"><left>1306</left><top>291</top><width>468</width><height>468</height><aspectratio>keep</aspectratio><texture>$INFO[Window(Home).Property(sofatv.qr)]</texture></control>
+<control type="textbox" id="24"><left>116</left><top>780</top><width>980</width><height>70</height><font>font20_title</font><textcolor>FFAFBDC0</textcolor><label>Phone and TV must use the same home network.[CR]No address? Choose Wi-Fi / network setup below.</label></control>
+<control type="image"><left>1290</left><top>275</top><width>500</width><height>500</height><texture>white.png</texture><visible>!String.IsEmpty(Window(Home).Property(sofatv.qr))</visible></control>
+<control type="image"><left>1306</left><top>291</top><width>468</width><height>468</height><aspectratio>keep</aspectratio><texture>$INFO[Window(Home).Property(sofatv.qr)]</texture><visible>!String.IsEmpty(Window(Home).Property(sofatv.qr))</visible></control>
+<control type="textbox" id="26"><left>1290</left><top>390</top><width>500</width><height>300</height><font>font32</font><textcolor>FFAFBDC0</textcolor><label>Connect this box first.[CR][CR]Choose Wi-Fi / network setup, or plug in Ethernet.</label><visible>String.IsEmpty(Window(Home).Property(sofatv.qr))</visible></control>
 <control type="label" id="25"><left>1288</left><top>792</top><width>510</width><height>60</height><font>font32</font><textcolor>FFAFBDC0</textcolor><label>Your sofa is waiting.</label><align>center</align></control>
-<control type="button" id="406"><left>116</left><top>872</top><width>260</width><height>62</height>
+<control type="button" id="411"><left>116</left><top>872</top><width>380</width><height>62</height>
+    <label>Wi-Fi / network setup</label><font>font27</font><textoffsetx>22</textoffsetx><align>center</align>
+    <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor>
+    <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+    <onleft>408</onleft><onright>406</onright><ondown>406</ondown><onup>406</onup></control>
+<control type="button" id="406"><left>514</left><top>872</top><width>260</width><height>62</height>
     <label>New setup code</label><font>font27</font><textoffsetx>22</textoffsetx><align>center</align>
     <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor>
     <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
-    <onleft>408</onleft><onright>407</onright><ondown>408</ondown><onup>408</onup></control>
-<control type="button" id="407"><left>394</left><top>872</top><width>200</width><height>62</height>
+    <onleft>411</onleft><onright>407</onright><ondown>411</ondown><onup>411</onup></control>
+<control type="button" id="407"><left>792</left><top>872</top><width>180</width><height>62</height>
     <label>Close</label><font>font27</font><textoffsetx>22</textoffsetx><align>center</align>
     <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor>
     <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
-    <onleft>406</onleft><onright>408</onright><ondown>408</ondown><onup>408</onup><visible>String.IsEqual(Window(Home).Property(sofatv.configured),true)</visible></control>
-<control type="button" id="408"><left>616</left><top>872</top><width>470</width><height>62</height>
+    <onleft>406</onleft><onright>408</onright><ondown>411</ondown><onup>411</onup><visible>String.IsEqual(Window(Home).Property(sofatv.configured),true)</visible></control>
+<control type="button" id="408"><left>990</left><top>872</top><width>470</width><height>62</height>
     <label>Enter account with remote</label><font>font27</font><textoffsetx>22</textoffsetx><align>center</align>
     <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor>
     <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
-    <onleft>407</onleft><onright>406</onright><ondown>406</ondown><onup>406</onup></control>
+    <onleft>407</onleft><onright>411</onright><ondown>411</ondown><onup>411</onup></control>
 </control>
 <control type="image"><left>72</left><top>967</top><width>1776</width><height>2</height><texture>line.png</texture></control>
 <control type="label" id="30"><left>76</left><top>987</top><width>1120</width><height>40</height><font>font13</font><textcolor>FFAFBDC0</textcolor><label>$INFO[Window(Home).Property(sofatv.status)]</label></control>
