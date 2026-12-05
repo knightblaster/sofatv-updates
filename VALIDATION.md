@@ -18,6 +18,12 @@ The final aggregate test count, native journeys/themes, screenshot review, endur
 - **Diagnostics:** fixed event/field schemas, bounded rotation, nonblocking logging, refiltered exports and real-secret artifact scans are checked. The QA bridge runs only in marked synthetic profiles, not in app/image delivery.
 - **Artifacts and OTA:** public and private images passed gzip/ext4 checks and deployed source comparison; the official boot partition is unchanged. The public decompressed image and every archive entry are scanned for the actual pCloud token/private key. The final signed package passed original 0.2 helper activation, health, exact manual/failed-health rollback and userdata/recording preservation. GitHub asset hashes and anonymous signed Beta/stable-isolation checks are recorded in release-validation.json. Personalized images remain local.
 
+## Desktop endurance result and open memory finding
+
+The final five-minute desktop smoke completed 22 cycles with no functional failures or restarts. Passive RSS grew from about 294 MiB to 710 MiB; the cause is unattributed. No retained catalogue DB descriptors or significant memory/I/O pressure were found. This is an open long-run memory finding, not a leak-free or Raspberry Pi qualification claim. TCP sampling observed at most one Kodi-owned and one server ESTABLISHED socket, with closing sockets explaining the raw provider-handler counter peak of three; sub-sample overlap is not ruled out.
+
+The actual smoke duration was **301.27 seconds**. Raw counter history, exact media hash, 3,341 TCP samples, resource samples and the earlier failed attempt are preserved in the endurance evidence. This short run cannot establish a leak, a steady-state memory ceiling, or seven-day stability.
+
 ## Physical acceptance still open
 
 The full checklist and empty evidence templates are in QA.md and tools/qa/hardware-matrix.json. Each item remains not_run until performed on the target setup:
