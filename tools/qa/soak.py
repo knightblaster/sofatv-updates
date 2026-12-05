@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Bounded native endurance smoke/soak. Synthetic marked QA profiles only."""
 from pathlib import Path
-import argparse,collections,hashlib,json,math,sqlite3,statistics,sys,time
+import argparse,collections,contextlib,hashlib,json,math,sqlite3,statistics,sys,time,urllib.request
 if __package__ in (None,''):sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 from tools.qa.bridge import Bridge,atomic,marker
-from tools.qa.run import Journey,percentile
+from tools.qa.run import Journey,percentile,capture_signature
 from tools.qa.prepare import check_runtime
 from tools.qa.fixtures import Store
 from resources.lib.telemetry import filtered
@@ -24,6 +24,15 @@ def duration_seconds(minutes):
     value=float(minutes)
     if not math.isfinite(value) or not .01<=value<=10080:raise ValueError('Choose 0.01–10080 minutes; default is a five-minute smoke test.')
     return value*60
+
+
+def command_snapshot(profile):
+    """Keep evidence of a consumed UI command without logging its payload."""
+    with contextlib.closing(sqlite3.connect((Path(profile)/'catalog.sqlite').resolve().as_uri()+'?mode=ro',uri=True,timeout=.5)) as db:
+        row=db.execute("SELECT seq FROM sqlite_sequence WHERE name='commands'").fetchone()
+        pending=[{'id':ident,'kind':kind,'channel':payload if kind=='play' and payload.isdecimal() else None}
+                 for ident,kind,payload in db.execute("SELECT id,kind,payload FROM commands WHERE kind IN ('play','stop','play-recording') ORDER BY id DESC LIMIT 8")]
+    return {'last_command_sequence':row[0] if row else 0,'pending_playback_commands':pending}
 
 
 def summary(samples):
@@ -77,6 +86,33 @@ class Soak:
         self.requested=duration_seconds(minutes);self.play_seconds=max(.1,min(30,float(play_seconds)))
         self.bridge=Bridge(work);self.actor=Journey(work,self.output/'journey-work')
         self.samples=collections.deque(maxlen=2048);self.total_samples=0;self.rss_first=None;self.rss_max=None;self.temp_max=None;self.failures=[];self.total_failures=0;self.cycles=0;self.restarts=0;self.last_pid=None;self.events=Events(self.profile)
+        self.activation_trace=collections.deque(maxlen=128);self.attempts=0;self.live_attempts=0;self.live_starts=0;self.phase='not_started';self.begin=None
+    def trace(self,phase,activation=False):
+        self.phase=phase
+        entry={'phase':phase,'cycle_attempt':self.attempts,'elapsed_seconds':round(time.monotonic()-self.begin,3) if self.begin is not None else None}
+        if activation:
+            native=self.bridge.request({'op':'state','controls':[1101]},timeout=2)
+            entry['native_state']=capture_signature(native);entry['favourites_control']={key:native.get('controls',{}).get('1101',{}).get(key) for key in ('size','selected','selected_label','visible','enabled')}
+            entry['command_intent']=command_snapshot(self.profile);self.events.scan();entry['event_counts']=dict(self.events.counts)
+        self.activation_trace.append(entry);return entry
+    def failure_evidence(self):
+        evidence={'phase':self.phase}
+        try:
+            value=self.bridge.request({'op':'state','controls':[1101]},timeout=2)
+            evidence['native_state']=capture_signature(value)
+            evidence['favourites_control']={key:value.get('controls',{}).get('1101',{}).get(key) for key in ('size','selected','selected_label','visible','enabled')}
+            evidence['playback_properties']={key:value.get('properties',{}).get(key) for key in ('current-channel','current-recording','running')}
+        except Exception as exc:evidence['native_state_unavailable']=type(exc).__name__
+        try:evidence['command_intent']=command_snapshot(self.profile)
+        except (OSError,sqlite3.Error) as exc:evidence['command_intent_unavailable']=type(exc).__name__
+        try:evidence['failure_metrics']=self.bridge.request({'op':'metrics'},timeout=2)
+        except Exception as exc:evidence['failure_metrics_unavailable']=type(exc).__name__
+        try:
+            with urllib.request.urlopen('http://127.0.0.1:'+str(self.fixture['port'])+'/stats',timeout=1) as response:value=json.loads(response.read(4096))
+            evidence['provider_stats']={key:value.get(key) for key in ('active','peak','opened') if type(value.get(key)) is int}
+        except Exception as exc:evidence['provider_stats_unavailable']=type(exc).__name__
+        self.events.scan();evidence['event_counts']=dict(self.events.counts)
+        return evidence
     def players(self):return self.bridge.rpc('Player.GetActivePlayers') or []
     def wait_players(self,wanted,limit=20):
         deadline=time.monotonic()+limit
@@ -85,22 +121,27 @@ class Soak:
             time.sleep(.1)
         raise AssertionError('Synthetic playback did not '+('start' if wanted else 'stop'))
     def cycle(self,deadline):
+        self.trace('guide_navigation')
         self.actor.home();self.actor.open_nav(403,'guide',1000);self.actor.key('back');self.actor.home()
         if time.monotonic()>=deadline:return
+        self.trace('library_navigation')
         self.actor.open_nav(409,'library',900);self.actor.key('back');self.actor.home()
         if time.monotonic()>=deadline:return
         if self.fixture.get('media_playback_available'):
-            self.actor.navigate(1101,'SofaTV.xml');self.actor.key('ok');self.wait_players(True)
+            self.actor.navigate(1101,'SofaTV.xml');self.trace('live_before_select',activation=True)
+            self.live_attempts+=1;self.actor.key('ok');self.trace('live_select_sent',activation=True)
+            self.trace('live_wait_start');self.wait_players(True);self.live_starts+=1;self.trace('live_started')
             end=min(deadline,time.monotonic()+self.play_seconds)
             while time.monotonic()<end:time.sleep(min(.1,max(0,end-time.monotonic())))
-            self.bridge.builtin('RunScript(script.sofatv,stop)');self.wait_players(False)
-            self.actor.home()
+            self.trace('live_stop_sent');self.bridge.builtin('RunScript(script.sofatv,stop)');self.wait_players(False)
+            self.actor.home();self.trace('cycle_complete')
     def run(self):
-        begin=time.monotonic();deadline=begin+self.requested;consecutive=0;interrupted=False
+        begin=time.monotonic();self.begin=begin;deadline=begin+self.requested;consecutive=0;interrupted=False
         self.events.scan(prime=True)
         try:
             while time.monotonic()<deadline:
                 try:
+                    self.attempts+=1
                     self.cycle(deadline);self.cycles+=1;consecutive=0
                     sample=self.bridge.request({'op':'metrics'});sample['elapsed_seconds']=round(time.monotonic()-begin,3)
                     if self.last_pid is not None and sample.get('pid')!=self.last_pid:self.restarts+=1
@@ -111,7 +152,7 @@ class Soak:
                     if isinstance(sample.get('temperature_c'),(int,float)):self.temp_max=max(self.temp_max or 0,sample['temperature_c'])
                     self.events.scan()
                 except Exception as exc:
-                    consecutive+=1;self.total_failures+=1;self.failures.append({'elapsed_seconds':round(time.monotonic()-begin,3),'kind':type(exc).__name__,'message':str(exc)[:1200]})
+                    consecutive+=1;self.total_failures+=1;self.failures.append({'elapsed_seconds':round(time.monotonic()-begin,3),'kind':type(exc).__name__,'message':str(exc)[:1200],'evidence':self.failure_evidence()})
                     self.failures=self.failures[-1000:]
                     if consecutive>=3:break
                 self.write(begin,complete=False)
@@ -130,8 +171,9 @@ class Soak:
           'seven_day_duration_completed':bool(self.requested>=7*24*3600 and elapsed>=7*24*3600),
           'status':('interrupted' if interrupted else 'failed' if self.total_failures or not duration_complete else 'passed') if complete else 'running',
           'cycles':self.cycles,'failures':self.failures,'failure_count':self.total_failures,'process_restarts_observed':self.restarts,
+          'cycle_attempts':self.attempts,'live_activation_attempts':self.live_attempts,'live_playback_starts':self.live_starts,'activation_trace':list(self.activation_trace),
           'confirmed_crashes':'not_inferred_from_timeout; inspect retained native log if a request fails',
-          'synthetic_only':True,'live_playback':'exercised' if self.fixture.get('media_playback_available') else 'not_run_no_synthetic_clip',
+          'synthetic_only':True,'live_playback':'exercised' if self.live_starts else 'attempted_no_playback_started' if self.live_attempts else 'not_run_no_synthetic_clip',
           'scenario':self.fixture['scenario'],'fixture_sha256':hashlib.sha256((self.work/'fixture.json').read_bytes()).hexdigest(),
           'resource_summary':resources,'samples':list(self.samples),'diagnostic_events_observed':dict(self.events.counts),
           'tune_median_ms':statistics.median(self.events.tune) if self.events.tune else None,

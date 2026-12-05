@@ -42,7 +42,7 @@ class Television(xbmcgui.WindowXML):
         self.store=open_store();self.experience=Experience(self.store)
         self.group=None;self.only_favourites=False;self.search='';self.offset=0
         self.rows=[];self.groups=[];self.view='home';self.revision='';self.ready=False
-        self.home=xbmcgui.Window(10000);self.dashboard={};self.dashboard_focus=1101;self.last_click=None;self.settings_position=(resume_state or {}).get('settings_position',0);self.populating=False
+        self.home=xbmcgui.Window(10000);self.dashboard={};self.dashboard_focus=1101;self.last_click=None;self.rail_activation=None;self.settings_position=(resume_state or {}).get('settings_position',0);self.populating=False
 
     def onInit(self):
         self.ready=True;self.home.setProperty('sofatv.window',str(xbmcgui.getCurrentWindowId()))
@@ -223,12 +223,23 @@ class Television(xbmcgui.WindowXML):
             self.offset=max(0,self.offset-250) if self.offset and pos==0 else self.offset+250;self.populate_channels()
 
     def onClick(self,ident):
+        if self.ready:self.activate_click(ident,'click')
+
+    def activate_click(self,ident,source='click'):
         with self._lifecycle:
-            if not self.ready:return
-            if getattr(self,'populating',False):return
+            if not self.ready or getattr(self,'populating',False):return
+            rail=ident in (1100,1101,1102,1103)
+            if rail and getattr(self,'view',None)!='home':return
+            if rail:self.dashboard_focus=ident
             row=self.selected_row();key=(ident,row.get('id') if row else None);now=time.monotonic()
+            pair=getattr(self,'rail_activation',None)
+            if rail and pair and pair[0][0]==ident and pair[1]!=source:
+                # Some Kodi lists deliver both callbacks, potentially only after
+                # a modal returns or its rows refresh. Navigation clears this
+                # token; a background replacement must not become a new OK.
+                self.rail_activation=None;return
             if self.last_click and self.last_click[0]==key and now-self.last_click[1]<.3:return
-            self.last_click=(key,now)
+            self.last_click=(key,now);self.rail_activation=(key,source) if rail else None
             try:self.dispatch_click(ident)
             except (ValueError,OSError,RecordingError) as exc:
                 error(str(exc) if isinstance(exc,RecordingError) else 'The action could not finish. Check the selected setting or drive.')
@@ -500,6 +511,10 @@ class Television(xbmcgui.WindowXML):
             if not self.ready:return
             ident=action.getId()
             if getattr(self,'populating',False):return
+            if ident==7 and self.view=='home':
+                focus=self.getFocusId()
+                if focus in (1100,1101,1102,1103):self.activate_click(focus,'action');return
+            if ident in (1,2,3,4,10,92):self.rail_activation=None
             if ident==3 and self.getFocusId() in (415,416,417,418,421):
                 rail=getattr(self,'dashboard_focus',1102)
                 if rail not in (1100,1101,1102,1103):rail=1102

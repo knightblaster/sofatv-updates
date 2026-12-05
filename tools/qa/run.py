@@ -152,15 +152,23 @@ class Journey:
             elif current==before:banned.add((state['focus'],path[0]))
         raise AssertionError('Basic-remote navigation exceeded its bounded step budget.')
     def home(self):
+        def initialized(s):
+            return (s.get('screen')=='SofaTV.xml' and s.get('section')=='home' and s.get('dialog_id') in (0,9999)
+                and s.get('focus_visible') is True and s.get('focus_enabled') is True and
+                all(s['controls'].get(str(ident),{}).get('visible') and s['controls'].get(str(ident),{}).get('size',0)>=1 for ident in (1100,1101,1102,1103)))
         for _ in range(8):
             s=self.bridge.state([1100,1101,1102,1103])
-            if s.get('screen')=='SofaTV.xml' and s['controls'].get('1101',{}).get('visible'):break
+            if s.get('screen')=='SofaTV.xml' and s.get('section')=='home':break
             if s.get('screen')=='SofaTV.xml' and s.get('section') in ('live','search'):
                 self.key('back');self.bridge.wait(lambda value:value.get('screen')=='SofaTV.xml' and value.get('focus')==412,stable=2)
                 self.key('ok');continue
+            if s.get('properties',{}).get('running')!='true':
+                self.bridge.builtin('RunScript(script.sofatv)');break
             self.key('back',.08)
-        self.bridge.builtin('RunScript(script.sofatv)')
-        s=self.bridge.wait(lambda s:s.get('screen')=='SofaTV.xml' and s.get('section')=='home' and all(s['controls'].get(str(ident),{}).get('visible') and s['controls'].get(str(ident),{}).get('size',0)>=1 for ident in (1100,1101,1102,1103)),controls=[1100,1101,1102,1103],stable=2)
+        # Re-running the app while Home is already present launches another
+        # interpreter and can queue a delayed ActivateWindow during navigation.
+        # Existing Home needs readiness, not a second script invocation.
+        s=self.bridge.wait(initialized,controls=[1100,1101,1102,1103],stable=2)
         self.windows['home']=s['window_id'];self.visible_focus(s);return s
     def open_nav(self,target,screen,expected):
         self.home();self.navigate(target,'SofaTV.xml');self.key('ok')

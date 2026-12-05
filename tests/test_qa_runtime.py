@@ -133,6 +133,25 @@ class HarnessTests(unittest.TestCase):
     self.assertEqual(command,{'op':'theme'});return {'font':'Default','large':False,'contrast':False}
   obj=Journey.__new__(Journey);obj.bridge=FakeBridge();obj.theme='large';obj.fixture={'scenario':'first-run'}
   with self.assertRaisesRegex(AssertionError,'before starting Kodi'):obj.apply_theme()
+ def test_existing_initialized_home_returns_without_relaunching_the_app(self):
+  state={'screen':'SofaTV.xml','section':'home','window_id':13000,'dialog_id':9999,'focus':1101,'focus_visible':True,'focus_enabled':True,'properties':{'running':'true'},
+    'controls':{str(ident):{'visible':True,'size':2} for ident in (1100,1101,1102,1103)}}
+  class FakeBridge:
+   def state(inner,controls):return state
+   def wait(inner,predicate,**kwargs):self.assertTrue(predicate(state));return state
+   def builtin(inner,value):self.fail('Initialized Home was redundantly relaunched: '+value)
+  obj=Journey.__new__(Journey);obj.bridge=FakeBridge();obj.windows={}
+  self.assertEqual(obj.home(),state);self.assertEqual(obj.windows['home'],13000)
+ def test_absent_app_launches_once_and_waits_for_actual_home_readiness(self):
+  ready={'screen':'SofaTV.xml','section':'home','window_id':13000,'dialog_id':9999,'focus':1101,'focus_visible':True,'focus_enabled':True,
+    'controls':{str(ident):{'visible':True,'size':1} for ident in (1100,1101,1102,1103)}}
+  actions=[]
+  class FakeBridge:
+   def state(inner,controls):return {'screen':None,'properties':{'running':''}}
+   def builtin(inner,value):actions.append(value)
+   def wait(inner,predicate,**kwargs):self.assertTrue(predicate(ready));return ready
+  obj=Journey.__new__(Journey);obj.bridge=FakeBridge();obj.windows={}
+  self.assertEqual(obj.home(),ready);self.assertEqual(actions,['RunScript(script.sofatv)'])
 
 
 class FixtureTests(unittest.TestCase):

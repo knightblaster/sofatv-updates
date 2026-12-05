@@ -4,7 +4,9 @@ import json,sys,tempfile,unittest
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 from tools.qa.bridge import atomic,PURPOSE
 from tools.qa.fixtures import seed
-from tools.qa.soak import guard,duration_seconds,summary,Events
+from tools.qa.soak import guard,duration_seconds,summary,Events,command_snapshot,Soak
+from tools.qa.fixtures import Store
+from unittest.mock import patch
 
 
 class SoakTests(unittest.TestCase):
@@ -51,6 +53,29 @@ class SoakTests(unittest.TestCase):
    result=seed(profile,root,scenario='first-run',at=1800000000)
    self.assertEqual(result['channels'],0);self.assertEqual(result['recordings'],0)
    self.assertFalse((profile/'provider.json').exists());self.assertFalse((profile/'recording-options.json').exists())
+ def test_command_sequence_survives_consumption_and_snapshot_does_not_log_payload_secrets(self):
+  with tempfile.TemporaryDirectory() as d:
+   store=Store(Path(d)/'profile');store.command('play','1')
+   before=command_snapshot(store.directory);self.assertGreater(before['last_command_sequence'],0)
+   self.assertEqual(before['pending_playback_commands'][0]['channel'],'1')
+   store.take_commands();after=command_snapshot(store.directory)
+   self.assertEqual(after['last_command_sequence'],before['last_command_sequence']);self.assertEqual(after['pending_playback_commands'],[])
+   store.command('play-recording','opaque-private-payload');store.command('play','http://private.example/token')
+   snapshot=command_snapshot(store.directory)
+   self.assertNotIn('private',json.dumps(snapshot));self.assertIsNone(snapshot['pending_playback_commands'][0]['channel'])
+ def test_failure_evidence_keeps_phase_state_and_intent_when_metrics_are_unavailable(self):
+  with tempfile.TemporaryDirectory() as d:
+   obj=Soak.__new__(Soak);obj.profile=Path(d);Store(obj.profile);obj.fixture={'port':18776};obj.phase='live_wait_start';obj.events=Events(obj.profile)
+   state={'screen':'SofaTV.xml','window_id':13000,'focus':1101,'selected_label':'World News','controls':{'1101':{'size':6,'selected':0}},'properties':{'running':'true'}}
+   class FakeBridge:
+    def request(inner,command,**kwargs):
+     if command['op']=='state':return state
+     raise TimeoutError('No metrics response')
+   obj.bridge=FakeBridge()
+   with patch('tools.qa.soak.urllib.request.urlopen',side_effect=TimeoutError):value=obj.failure_evidence()
+   self.assertEqual(value['phase'],'live_wait_start');self.assertEqual(value['native_state']['focus'],1101)
+   self.assertEqual(value['command_intent']['last_command_sequence'],0)
+   self.assertEqual(value['failure_metrics_unavailable'],'TimeoutError');self.assertEqual(value['provider_stats_unavailable'],'TimeoutError')
 
 
 if __name__=='__main__':unittest.main()

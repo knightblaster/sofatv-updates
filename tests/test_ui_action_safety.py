@@ -37,7 +37,8 @@ class UIActionSafetyTests(unittest.TestCase):
  def test_double_click_does_not_duplicate_same_action_but_later_click_works(self):
   times=iter((1.0,1.1,1.5));calls=[]
   obj=types.SimpleNamespace(ready=True,_lifecycle=threading.RLock(),last_click=None,selected_row=lambda:{'id':'one'},dispatch_click=lambda ident:calls.append(ident))
-  click=method('onClick',{'time':types.SimpleNamespace(monotonic=lambda:next(times)),'RecordingError':RuntimeError,'error':lambda x:None})
+  obj.activate_click=types.MethodType(method('activate_click',{'time':types.SimpleNamespace(monotonic=lambda:next(times)),'RecordingError':RuntimeError,'error':lambda x:None}),obj)
+  click=method('onClick')
   for _ in range(3):click(obj,403)
   self.assertEqual(calls,[403,403])
  def test_cancelled_stream_format_does_not_write_or_queue_an_account(self):
