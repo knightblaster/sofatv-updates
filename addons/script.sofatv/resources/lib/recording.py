@@ -1,4 +1,6 @@
 """Persistent one-off timers and low-overhead MPEG-TS recording. No transcoding."""
+import csv
+import fcntl
 import hashlib
 import json
 import os
@@ -15,7 +17,9 @@ from urllib.parse import urlsplit
 from .core import atomic_json, clean_text, XtreamClient
 
 RESERVE_BYTES = 512 * 1024 * 1024
-ACTIVE = ('scheduled', 'recording', 'interrupted')
+ACTIVE = ('scheduled', 'recording', 'interrupted', 'cancelling')
+SEGMENT_SECONDS = 15
+SEGMENT_BYTES = 64 * 1024 * 1024
 
 
 def account_id(config):
@@ -27,6 +31,53 @@ def account_id(config):
 
 class RecordingError(Exception):
     pass
+
+
+class TransportClock:
+    """Read MPEG-TS PCR timestamps without decoding or invoking a subprocess."""
+    def __init__(self):
+        self.first=None;self.last=None;self.pid=None;self.pending=b''
+
+    def feed(self, data):
+        data=self.pending+data;offset=0
+        while offset+188<=len(data):
+            if data[offset]!=0x47:
+                offset+=1;continue
+            packet=data[offset:offset+188];offset+=188
+            pid=((packet[1]&31)<<8)|packet[2]
+            if ((packet[3]>>4)&3) not in (2,3) or packet[4]<7 or not packet[5]&0x10:continue
+            if self.pid is not None and pid!=self.pid:continue
+            self.pid=pid
+            base=(packet[6]<<25)|(packet[7]<<17)|(packet[8]<<9)|(packet[9]<<1)|(packet[10]>>7)
+            stamp=base/90000+(((packet[10]&1)<<8)|packet[11])/27000000
+            if self.first is None:self.first=stamp
+            self.last=stamp
+        self.pending=data[offset:]
+
+    def duration(self, following=None):
+        last=self.last if following is None else following
+        if self.first is None or last is None:return None
+        duration=(last-self.first)%((1<<33)/90000)
+        return duration if 0<duration<=48*3600 else None
+
+
+def probe_transport_duration(path):
+    """Bounded reads of first/last PCRs for legacy or currently open TS files."""
+    try:
+        with open(path,'rb') as stream:
+            first=stream.read(188*512);stream.seek(0,os.SEEK_END);size=stream.tell()
+            offset=max(len(first),size-188*512);offset-=offset%188
+            stream.seek(offset);last=stream.read(188*512)
+        clock=TransportClock();clock.feed(first);clock.feed(last)
+        return clock.duration()
+    except OSError:return None
+
+
+class ConflictError(RecordingError):
+    def __init__(self, conflicts):
+        self.conflicts=conflicts
+        names=', '.join(clean_text(r['title'],60) for r in conflicts[:3])
+        super().__init__('Recording connection conflict: '+names+'. Change padding, priority or cancel a timer.')
 
 
 class Timers:
@@ -42,6 +93,12 @@ class Timers:
                     UNIQUE(account,channel_id,event_start,event_stop));
                 CREATE INDEX IF NOT EXISTS recording_time ON recordings(state,start,stop);
             ''')
+        with (store.directory/'.schema.lock').open('a+b') as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX)
+            with store.connect() as db:
+                columns={r[1] for r in db.execute('PRAGMA table_info(recordings)')}
+                for name,kind in (('priority','INTEGER DEFAULT 0'),('rule_id',"TEXT DEFAULT ''"),('content_key',"TEXT DEFAULT ''")):
+                    if name not in columns:db.execute('ALTER TABLE recordings ADD COLUMN '+name+' '+kind)
         self.options_file = store.directory/'recording-options.json'
 
     def options(self):
@@ -52,8 +109,13 @@ class Timers:
         except (ValueError,OSError):
             value={}
         return {'folder':str(value.get('folder','')),'volume':str(value.get('volume','')),
-                'connections':max(1,min(4,int(value.get('connections',1)))),
+                'connections':self._connections(value.get('connections',1)),
                 'before':120,'after':900}
+
+    @staticmethod
+    def _connections(value):
+        try:return max(1,min(4,int(value)))
+        except (TypeError,ValueError):return 1
 
     def set_folder(self, folder):
         if self.busy():
@@ -140,7 +202,7 @@ class Timers:
         return any(r['state']=='recording' or (r['start']<=now+within and r['stop']>now)
                    for r in self.list(ACTIVE))
 
-    def schedule(self, channel, title, start, stop, config, before=120, after=900, now=None):
+    def schedule(self, channel, title, start, stop, config, before=120, after=900, now=None, priority=0, prefer=False, rule_id='', content_key=''):
         now=int(time.time()) if now is None else now
         start,stop=int(start),int(stop)
         before,after=int(before),int(after)
@@ -158,25 +220,96 @@ class Timers:
              'channel_id':str(channel['id']),'channel_name':channel['name'],'account':account_id(config),
              'event_start':start,'event_stop':stop,'start':start-before,'stop':stop+after,
              'state':'scheduled','message':'','bytes':0,'folder':options['folder'],
-             'volume':options['volume'],'created':now}
+             'volume':options['volume'],'created':now,'priority':max(-100,min(100,int(priority))),
+             'rule_id':str(rule_id),'content_key':str(content_key)}
         with self.store.connect() as db:
             db.execute('BEGIN IMMEDIATE')
-            rows=[dict(r) for r in db.execute("SELECT * FROM recordings WHERE state IN ('scheduled','recording','interrupted')")]
-            if self.peak(rows+[row])>options['connections']:
-                raise RecordingError('This timer overlaps another recording, including its padding. Your connection limit cannot cover both.')
+            rows=[dict(r) for r in db.execute("SELECT * FROM recordings WHERE state IN ('scheduled','recording','interrupted','cancelling')")]
+            self._reserve(db,rows,row,options['connections'],prefer)
             try:
                 db.execute('INSERT INTO recordings('+','.join(row)+') VALUES('+','.join('?' for _ in row)+')',list(row.values()))
             except sqlite3.IntegrityError:
                 raise RecordingError('This programme already has a recording entry.') from None
         return ident
 
+    def conflicts(self, start, stop, exclude=None):
+        return [r for r in self.list(ACTIVE) if r['id']!=exclude and r['start']<stop and r['stop']>start]
+
+    def _reserve(self, db, rows, candidate, capacity, prefer=False):
+        if self.peak(rows+[candidate])<=capacity:return
+        overlapping=[r for r in rows if r['start']<candidate['stop'] and r['stop']>candidate['start']]
+        if prefer:
+            # Only explicit user approval can displace a future lower-priority timer.
+            removable=sorted((r for r in overlapping if r['state']=='scheduled' and not r['bytes']
+                              and r.get('priority',0)<candidate.get('priority',0)),
+                             key=lambda r:(r.get('priority',0),r['start']))
+            remaining=list(rows);removed=[]
+            for row in removable:
+                remaining=[r for r in remaining if r['id']!=row['id']];removed.append(row)
+                if self.peak(remaining+[candidate])<=capacity:
+                    for old in removed:
+                        db.execute("UPDATE recordings SET state='cancelled',message=? WHERE id=?",
+                                   ('Replaced by an explicitly preferred recording.',old['id']))
+                    return
+        raise ConflictError(overlapping)
+
+    def edit(self, ident, title=None, start=None, stop=None, before=None, after=None, priority=None, prefer=False):
+        with self.store.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            value=db.execute('SELECT * FROM recordings WHERE id=?',(ident,)).fetchone()
+            if not value:raise RecordingError('This recording entry no longer exists.')
+            row=dict(value)
+            if row['state']!='scheduled' or row['bytes']:
+                raise RecordingError('Only a future unstarted timer can be edited. Use Extend for an active recording.')
+            old_before=row['event_start']-row['start'];old_after=row['stop']-row['event_stop']
+            first=int(row['event_start'] if start is None else start);last=int(row['event_stop'] if stop is None else stop)
+            early=int(old_before if before is None else before);late=int(old_after if after is None else after)
+            if not (0<last-first<=48*3600 and last>time.time() and 0<=early<=10800 and 0<=late<=10800):
+                raise RecordingError('Check the dates, times and recording padding.')
+            row.update(event_start=first,event_stop=last,start=first-early,stop=last+late,
+                       title=clean_text(row['title'] if title is None else title,160),
+                       priority=row['priority'] if priority is None else max(-100,min(100,int(priority))))
+            others=[dict(r) for r in db.execute("SELECT * FROM recordings WHERE state IN ('scheduled','recording','interrupted','cancelling') AND id<>?",(ident,))]
+            self._reserve(db,others,row,self.options()['connections'],prefer)
+            try:
+                db.execute('UPDATE recordings SET title=?,event_start=?,event_stop=?,start=?,stop=?,priority=? WHERE id=?',
+                           (row['title'],first,last,row['start'],row['stop'],row['priority'],ident))
+            except sqlite3.IntegrityError:raise RecordingError('This programme already has a recording entry.') from None
+        return self.get(ident)
+
+    def set_priority(self, ident, priority):
+        return self.edit(ident,priority=priority)
+
+    def extend(self, ident, seconds=1800):
+        seconds=int(seconds)
+        if not 1<=seconds<=10800:raise RecordingError('Extend by up to three hours at a time.')
+        with self.store.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            value=db.execute('SELECT * FROM recordings WHERE id=?',(ident,)).fetchone()
+            if not value or value['state'] not in ACTIVE:raise RecordingError('Only a pending or active recording can be extended.')
+            row=dict(value);row['event_stop']+=seconds;row['stop']+=seconds
+            if row['event_stop']-row['event_start']>48*3600:raise RecordingError('A recording cannot exceed 48 hours.')
+            others=[dict(r) for r in db.execute("SELECT * FROM recordings WHERE state IN ('scheduled','recording','interrupted','cancelling') AND id<>?",(ident,))]
+            self._reserve(db,others,row,self.options()['connections'])
+            db.execute('UPDATE recordings SET event_stop=?,stop=? WHERE id=?',(row['event_stop'],row['stop'],ident))
+        return self.get(ident)
+
+    def record_now(self, channel, config, duration=3600, title=''):
+        now=int(time.time());duration=max(1,min(48*3600,int(duration)))
+        return self.schedule(channel,title or channel['name'],now,now+duration,config,before=0,after=0)
+
     def cancel(self, ident):
-        self.update(ident,state='cancelled',message='Cancelled; any recorded parts were kept.')
+        row=self.get(ident)
+        if not row:return
+        state='cancelling' if row['state']=='recording' else 'cancelled'
+        self.update(ident,state=state,message='Stopping recording safely…' if state=='cancelling' else 'Cancelled; any recorded parts were kept.')
 
     def recover(self, now=None):
         now=int(time.time()) if now is None else now
-        for row in self.list(('recording','interrupted','scheduled')):
-            if row['stop']<=now:
+        for row in self.list(('recording','interrupted','scheduled','cancelling')):
+            if row['state']=='cancelling':
+                self.update(row['id'],state='cancelled',message='Cancelled; any recorded parts were kept.')
+            elif row['stop']<=now:
                 self.update(row['id'],state='partial' if row['bytes'] else 'missed',
                             message='The box was unavailable for part or all of this recording.')
             elif row['state'] in ('recording','interrupted'):
@@ -193,6 +326,49 @@ class Capture(threading.Thread):
         self.timers,self.row,self.config,self.opener=timers,row,config,opener
         self.stop_event=threading.Event()
 
+    def write_parts(self, directory, entries):
+        atomic_json(directory/'parts.json',{'version':1,'parts':entries})
+
+    def hls_parts(self, directory):
+        entries=[]
+        try:
+            with (directory/'segments.csv').open(newline='') as source:
+                for name,start,stop in csv.reader(source):
+                    name=Path(name).name;duration=float(stop)-float(start)
+                    if duration>0 and (directory/name).is_file():
+                        entries.append({'filename':name,'duration':duration,'closed':True,'estimated':False})
+        except (OSError,ValueError):pass
+        if entries:
+            previous={}
+            try:previous={e['filename']:e for e in json.loads((directory/'parts.json').read_text()).get('parts',[])}
+            except (OSError,ValueError,TypeError):pass
+            previous.update({e['filename']:e for e in entries})
+            self.write_parts(directory,[previous[k] for k in sorted(previous)])
+
+    def source_url(self, stream_format):
+        alternate=self.config.get('_source_url')
+        matching=alternate and str(self.config.get('_source_channel'))==self.row['channel_id']
+        if matching and not self.config.get('_source_fallback'):
+            checker=self.config.get('_source_checker')
+            try:healthy=bool(checker()) if callable(checker) else True
+            except Exception:healthy=False
+            if healthy:
+                address=urlsplit(alternate)
+                if address.scheme!='http' or address.hostname!='127.0.0.1' or address.username or address.password:
+                    raise RecordingError('The local recording source is invalid.')
+                return alternate
+            # Never return to an old shared buffer after recovery has moved to
+            # the original provider. The service owns stopping the failed tuner.
+            self.config['_source_fallback']=True
+            disabled=self.config.get('_source_disabled')
+            if disabled is not None:
+                try:disabled.set()
+                except Exception:pass
+        if matching and self.config.get('_source_fallback'):
+            original=self.config.get('_original_format',self.config.get('format','ts'))
+            stream_format=original if original in ('ts','m3u8') else 'ts'
+        return XtreamClient(dict(self.config,format=stream_format)).stream_url(self.row['channel_id'])
+
     def hls(self, directory, total, gaps):
         binary=Path(os.environ.get('SOFATV_FFMPEG','/storage/.kodi/addons/tools.ffmpeg-tools/bin/ffmpeg'))
         if not binary.is_file():
@@ -201,27 +377,34 @@ class Capture(threading.Thread):
         libraries=binary.parent.parent/'lib'
         if libraries.is_dir():
             environment['LD_LIBRARY_PATH']=str(libraries)+':'+environment.get('LD_LIBRARY_PATH','')
-        url=XtreamClient(dict(self.config,format='m3u8')).stream_url(self.row['channel_id'])
         cancelled=False
         while time.time()<self.row['stop'] and not self.stop_event.is_set():
+            url=self.source_url('m3u8')
+            if self.config.get('_source_fallback'):gaps=True
             self.timers.check_volume(self.row['folder'],self.row['volume'])
             number=max([int(p.stem.split('-')[-1]) for p in directory.glob('part-*.ts')]+[0])+1
-            part=directory/('part-%04d.ts'%number)
+            pattern=directory/'part-%04d.ts'
             # Preserve compressed video/audio. Never transcode or put credential-bearing errors in logs.
             args=[str(binary),'-nostdin','-hide_banner','-loglevel','error','-n',
                   '-rw_timeout','5000000','-i',url,'-map','0:v:0?','-map','0:a?',
-                  '-c','copy','-sn','-dn','-f','mpegts','-flush_packets','1',str(part)]
+                  '-c','copy','-sn','-dn','-f','segment','-segment_time',str(SEGMENT_SECONDS),
+                  '-segment_format','mpegts','-reset_timestamps','1','-segment_start_number',str(number),
+                  '-segment_list',str(directory/'segments.csv'),'-segment_list_type','csv',str(pattern)]
             process=subprocess.Popen(args,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
                                      stderr=subprocess.DEVNULL,env=environment)
             previous=total;check_at=0
             try:
                 while process.poll() is None and time.time()<self.row['stop'] and not self.stop_event.wait(.25):
                     latest=self.timers.get(self.row['id'])
-                    if not latest or latest['state']=='cancelled':
+                    if not latest or latest['state'] in ('cancelled','cancelling'):
                         cancelled=True;break
+                    self.row['stop']=latest['stop']
                     if time.monotonic()>=check_at:
+                        if self.source_url('m3u8')!=url:
+                            gaps=True;break
                         self.timers.check_volume(self.row['folder'],self.row['volume'])
-                        total=previous+(part.stat().st_size if part.exists() else 0)
+                        total=sum(p.stat().st_size for p in directory.glob('part-*.ts'))
+                        self.hls_parts(directory)
                         self.timers.update(self.row['id'],bytes=total)
                         check_at=time.monotonic()+3
             finally:
@@ -229,8 +412,10 @@ class Capture(threading.Thread):
                     process.terminate()
                     try:process.wait(timeout=4)
                     except subprocess.TimeoutExpired:process.kill();process.wait()
-                total=previous+(part.stat().st_size if part.exists() else 0)
-                if part.exists() and not part.stat().st_size:part.unlink()
+                total=sum(p.stat().st_size for p in directory.glob('part-*.ts'))
+                self.hls_parts(directory)
+                for empty in directory.glob('part-*.ts'):
+                    if not empty.stat().st_size:empty.unlink()
             if cancelled:break
             if time.time()<self.row['stop'] and not self.stop_event.is_set():
                 gaps=True
@@ -252,34 +437,54 @@ class Capture(threading.Thread):
                 total,gaps,cancelled=self.hls(directory,total,gaps)
                 return
             config=dict(self.config,format='ts')
-            url=XtreamClient(config).stream_url(row['channel_id'])
+            url=self.source_url('ts')
             while time.time()<row['stop'] and not self.stop_event.is_set():
                 latest=self.timers.get(ident)
-                if not latest or latest['state']=='cancelled':
+                if not latest or latest['state'] in ('cancelled','cancelling'):
                     cancelled=True;break
                 self.timers.check_volume(row['folder'],row['volume'])
                 number=max([int(p.stem.split('-')[-1]) for p in directory.glob('part-*.ts')]+[0])+1
                 part=directory/('part-%04d.ts'%number)
                 try:
-                    request=Request(url,headers={'User-Agent':'SofaTV/0.2.0','Accept-Encoding':'identity'})
+                    request=Request(url,headers={'User-Agent':'SofaTV/1.0.0','Accept-Encoding':'identity'})
                     with self.opener(request,timeout=3) as response:
                         if urlsplit(response.geturl()).scheme not in ('http','https'):
                             raise RecordingError('The provider returned an unsupported recording address.')
                         chunk=response.read(188*256)
                         if not any(chunk[i:i+1]==b'G' and chunk[i+188:i+189]==b'G' for i in range(min(188,max(0,len(chunk)-188)))):
                             raise RecordingError('The provider did not return MPEG-TS. Try the HLS stream option in account setup.')
-                        with part.open('xb') as output:
+                        output=part.open('xb');part_bytes=0;part_started=time.monotonic();clock=TransportClock()
+                        try:entries=json.loads((directory/'parts.json').read_text()).get('parts',[])
+                        except (OSError,ValueError,TypeError):entries=[]
+                        try:
                             while chunk and time.time()<row['stop'] and not self.stop_event.is_set():
                                 latest=self.timers.get(ident)
-                                if not latest or latest['state']=='cancelled':
+                                if not latest or latest['state'] in ('cancelled','cancelling'):
                                     cancelled=True;break
+                                row['stop']=latest['stop']
                                 if time.monotonic()-last_progress>=3:
                                     self.timers.check_volume(row['folder'],row['volume'])
                                     self.timers.update(ident,bytes=total)
                                     last_progress=time.monotonic()
-                                output.write(chunk);total+=len(chunk)
+                                if part_bytes and (part_bytes>=SEGMENT_BYTES or time.monotonic()-part_started>=SEGMENT_SECONDS):
+                                    output.flush();os.fsync(output.fileno());output.close()
+                                    following=TransportClock();following.feed(chunk)
+                                    duration=clock.duration(following.first)
+                                    entries.append({'filename':part.name,'duration':duration or max(.001,time.monotonic()-part_started),
+                                                    'closed':True,'estimated':duration is None})
+                                    self.write_parts(directory,entries)
+                                    number+=1;part=directory/('part-%04d.ts'%number)
+                                    output=part.open('xb');part_bytes=0;part_started=time.monotonic();clock=TransportClock()
+                                output.write(chunk);clock.feed(chunk);total+=len(chunk);part_bytes+=len(chunk)
                                 chunk=response.read(188*256)
                             output.flush();os.fsync(output.fileno())
+                        finally:
+                            output.close()
+                            if part_bytes:
+                                duration=clock.duration()
+                                entries.append({'filename':part.name,'duration':duration or max(.001,time.monotonic()-part_started),
+                                                'closed':True,'estimated':duration is None})
+                                self.write_parts(directory,entries)
                         if not chunk and time.time()<row['stop']:
                             gaps=True
                     attempts=0
@@ -299,7 +504,7 @@ class Capture(threading.Thread):
             fatal='Recording interrupted by a drive or stream error.'
         finally:
             latest=self.timers.get(ident)
-            if latest and latest['state']=='cancelled':
+            if latest and latest['state'] in ('cancelled','cancelling'):
                 state='cancelled';message='Cancelled; recorded parts were kept.'
             elif self.stop_event.is_set():
                 state='interrupted';message='Box stopped; timer will resume after restart if still in progress.'
@@ -310,6 +515,12 @@ class Capture(threading.Thread):
             else:
                 state='partial' if gaps else 'complete'
                 message='Some content may be missing.' if gaps else 'Recording finished.'
+            if directory is not None:
+                final=self.timers.get(ident)
+                if final:
+                    try:atomic_json(directory/'programme.json',{k:final[k] for k in ('title','channel_name','event_start','event_stop')})
+                    except OSError:pass
+            # Make completed files visible to cloud/deletion only after closure.
             self.timers.update(ident,state=state,message=message,bytes=total)
 
 
@@ -318,26 +529,30 @@ class Recorder:
         self.timers=timers;self.workers={};self.opener=opener
         timers.recover()
 
-    def tick(self, config, live_playing=False, stop_live=lambda:None, now=None):
+    def tick(self, config, live_playing=False, stop_live=lambda:None, now=None, source_for=None, shared_live_channel=None):
         now=int(time.time()) if now is None else now
         for ident,worker in list(self.workers.items()):
             if not worker.is_alive():
                 worker.join();del self.workers[ident]
-            elif self.timers.get(ident)['state']=='cancelled':
+            elif self.timers.get(ident)['state'] in ('cancelled','cancelling'):
                 worker.stop_event.set()
         capacity=self.timers.options()['connections']
-        for row in self.timers.list(('scheduled',)):
+        shared_reserved=bool(shared_live_channel and any(str(w.row['channel_id'])==str(shared_live_channel) for w in self.workers.values()))
+        for row in sorted(self.timers.list(('scheduled',)),key=lambda r:(-r.get('priority',0),r['start'])):
             if row['stop']<=now:
                 self.timers.update(row['id'],state='partial' if row['bytes'] else 'missed',message='The timer ended while the box was unavailable.')
             elif row['start']<=now and len(self.workers)<capacity:
                 if row['account']!=account_id(config):
                     self.timers.update(row['id'],state='failed',message='The subscription changed. Create a new timer for the current account.')
                     continue
-                if live_playing and len(self.workers)+1>=capacity:
+                same_source=shared_live_channel is not None and str(row['channel_id'])==str(shared_live_channel)
+                if live_playing and not same_source and not shared_reserved and len(self.workers)+1>=capacity:
                     stop_live();live_playing=False
                 self.timers.update(row['id'],state='recording',message=row['message'])
-                worker=Capture(self.timers,row,config,self.opener)
+                source_config=source_for(row) if source_for else config
+                worker=Capture(self.timers,row,source_config,self.opener)
                 self.workers[row['id']]=worker;worker.start()
+                if same_source:shared_reserved=True
 
     def can_watch(self):
         return len(self.workers)<self.timers.options()['connections']

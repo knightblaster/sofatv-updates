@@ -113,7 +113,7 @@ def build(base,output,work,private_pcloud=None):
             shutil.copyfileobj(src,dst,1024*1024)
     checksum=digest(output)
     output.with_name(output.name+'.sha256').write_text(checksum+'  '+output.name+'\n')
-    manifest={'name':'SofaTV','version':'0.3.0-preview','target':'Raspberry Pi 5',
+    manifest={'name':'SofaTV','version':'1.0.0-rc.1','app_version':'0.99.1','target':'Raspberry Pi 5',
               'base':BASE_NAME,'base_sha256':BASE_SHA256,'boot_partition_sha256':boot_hash,
               'image_sha256':checksum,'compressed_bytes':output.stat().st_size,
               'image_bytes':image.stat().st_size,'storage_bytes':size,

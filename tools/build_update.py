@@ -17,11 +17,14 @@ import zipfile
 SOURCE=Path(__file__).resolve().parents[1]
 
 
-def build(release, repository, key, destination):
+def build(release, repository, key, destination, tag=None):
     if not re.fullmatch(r'\d{1,4}\.\d{1,4}\.\d{1,4}',release):
         raise ValueError('Use a version such as 0.2.1')
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}',repository):
         raise ValueError('Use owner/repository')
+    tag=tag or 'v'+release
+    if not re.fullmatch(r'v[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(?:-rc\.[0-9]{1,4})?',tag):
+        raise ValueError('Use a tag such as v1.0.0 or v1.0.0-rc.1')
     key=Path(key).resolve();destination=Path(destination).resolve();destination.mkdir(parents=True,exist_ok=True)
     # Reject a key that doesn't match the trust anchor burned into the images.
     result=subprocess.run(['openssl','pkey','-in',str(key),'-pubout'],check=True,capture_output=True)
@@ -44,7 +47,7 @@ def build(release, repository, key, destination):
     digest=hashlib.sha256(package.read_bytes()).hexdigest()
     manifest={'version':release,'bootstrap':1,'target':'rpi5-aarch64','sha256':digest,
               'bytes':package.stat().st_size,
-              'url':'https://github.com/'+repository+'/releases/download/v'+release+'/'+package.name}
+              'url':'https://github.com/'+repository+'/releases/download/'+tag+'/'+package.name}
     path=destination/'sofatv-update.json';path.write_text(json.dumps(manifest,sort_keys=True,separators=(',',':'))+'\n')
     subprocess.run(['openssl','pkeyutl','-sign','-inkey',str(key),'-rawin','-in',str(path),
                     '-out',str(destination/'sofatv-update.sig')],check=True)
@@ -57,4 +60,5 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--version',required=True);parser.add_argument('--repo',required=True)
     parser.add_argument('--key',required=True);parser.add_argument('--out',required=True)
-    args=parser.parse_args();build(args.version,args.repo,args.key,args.out)
+    parser.add_argument('--tag',help='Separate release tag for a hardware-unqualified candidate')
+    args=parser.parse_args();build(args.version,args.repo,args.key,args.out,args.tag)

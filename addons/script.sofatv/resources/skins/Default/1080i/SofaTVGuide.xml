@@ -1,0 +1,805 @@
+<?xml version="1.0" encoding="UTF-8"?><window><defaultcontrol always="true">3001</defaultcontrol><coordinates><system>1</system></coordinates><controls>
+<control type="image"><left>0</left><top>0</top><width>1920</width><height>1080</height><texture>background.png</texture></control>
+<control type="label" id="1"><left>72</left><top>42</top><width>400</width><height>65</height><font>font60</font><textcolor>FFF2F0E9</textcolor><label>sofa[COLOR FFD6EF91]tv[/COLOR]</label></control>
+<control type="label" id="2"><left>76</left><top>114</top><width>960</width><height>35</height><font>font13</font><textcolor>FFC1CDD0</textcolor><label>PROGRAMME GUIDE · WATCH, RECORD, OR SAVE A RULE</label></control>
+<control type="label" id="3"><left>1560</left><top>50</top><width>280</width><height>55</height><font>font37</font><textcolor>FFF2F0E9</textcolor><label>$INFO[System.Time]</label><align>right</align></control>
+<control type="label" id="4"><left>1190</left><top>114</top><width>650</width><height>35</height><font>font13</font><textcolor>FFC1CDD0</textcolor><label>$INFO[System.Date]</label><align>right</align></control>
+<control type="image"><left>72</left><top>172</top><width>1776</width><height>2</height><texture>line.png</texture></control>
+<control type="label" id="301"><left>72</left><top>192</top><width>1000</width><height>56</height><font>font37</font><textcolor>FFF2F0E9</textcolor><label>Programme guide</label></control>
+<control type="label" id="302"><left>72</left><top>245</top><width>1500</width><height>33</height><font>font20_title</font><textcolor>FFF2F0E9</textcolor><label>Arrows browse · OK for options</label></control>
+<control type="label" id="320"><left>380</left><top>282</top><width>244</width><height>32</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label></label></control>
+<control type="label" id="321"><left>624</left><top>282</top><width>244</width><height>32</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label></label></control>
+<control type="label" id="322"><left>868</left><top>282</top><width>244</width><height>32</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label></label></control>
+<control type="label" id="323"><left>1112</left><top>282</top><width>244</width><height>32</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label></label></control>
+<control type="label" id="324"><left>1356</left><top>282</top><width>244</width><height>32</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label></label></control>
+<control type="label" id="325"><left>1600</left><top>282</top><width>244</width><height>32</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label></label></control>
+<control type="button" id="400"><left>72</left><top>316</top><width>290</width><height>70</height>
+ <label></label><font>font27</font><textoffsetx>76</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1000</onleft><onright>1000</onright><ondown>401</ondown><onup>406</onup></control>
+<control type="label" id="450"><left>84</left><top>320</top><width>58</width><height>64</height><font>font27</font><textcolor>FFD6EF91</textcolor><label></label></control>
+<control type="label" id="470"><left>136</left><top>316</top><width>218</width><height>70</height><font>font20_title</font><textcolor>FFF2F0E9</textcolor><label></label></control>
+<control type="image" id="460"><left>82</left><top>326</top><width>58</width><height>48</height><aspectratio>keep</aspectratio><texture></texture></control>
+<control type="button" id="1000"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1000</onleft><onright>1000</onright><ondown>1000</ondown><onup>1000</onup></control>
+<control type="button" id="1001"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1001</onleft><onright>1001</onright><ondown>1001</ondown><onup>1001</onup></control>
+<control type="button" id="1002"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1002</onleft><onright>1002</onright><ondown>1002</ondown><onup>1002</onup></control>
+<control type="button" id="1003"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1003</onleft><onright>1003</onright><ondown>1003</ondown><onup>1003</onup></control>
+<control type="button" id="1004"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1004</onleft><onright>1004</onright><ondown>1004</ondown><onup>1004</onup></control>
+<control type="button" id="1005"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1005</onleft><onright>1005</onright><ondown>1005</ondown><onup>1005</onup></control>
+<control type="button" id="1006"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1006</onleft><onright>1006</onright><ondown>1006</ondown><onup>1006</onup></control>
+<control type="button" id="1007"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1007</onleft><onright>1007</onright><ondown>1007</ondown><onup>1007</onup></control>
+<control type="button" id="1008"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1008</onleft><onright>1008</onright><ondown>1008</ondown><onup>1008</onup></control>
+<control type="button" id="1009"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1009</onleft><onright>1009</onright><ondown>1009</ondown><onup>1009</onup></control>
+<control type="button" id="1010"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1010</onleft><onright>1010</onright><ondown>1010</ondown><onup>1010</onup></control>
+<control type="button" id="1011"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1011</onleft><onright>1011</onright><ondown>1011</ondown><onup>1011</onup></control>
+<control type="button" id="1012"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1012</onleft><onright>1012</onright><ondown>1012</ondown><onup>1012</onup></control>
+<control type="button" id="1013"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1013</onleft><onright>1013</onright><ondown>1013</ondown><onup>1013</onup></control>
+<control type="button" id="1014"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1014</onleft><onright>1014</onright><ondown>1014</ondown><onup>1014</onup></control>
+<control type="button" id="1015"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1015</onleft><onright>1015</onright><ondown>1015</ondown><onup>1015</onup></control>
+<control type="button" id="1016"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1016</onleft><onright>1016</onright><ondown>1016</ondown><onup>1016</onup></control>
+<control type="button" id="1017"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1017</onleft><onright>1017</onright><ondown>1017</ondown><onup>1017</onup></control>
+<control type="button" id="1018"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1018</onleft><onright>1018</onright><ondown>1018</ondown><onup>1018</onup></control>
+<control type="button" id="1019"><left>380</left><top>316</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1019</onleft><onright>1019</onright><ondown>1019</ondown><onup>1019</onup></control>
+<control type="button" id="401"><left>72</left><top>390</top><width>290</width><height>70</height>
+ <label></label><font>font27</font><textoffsetx>76</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1020</onleft><onright>1020</onright><ondown>402</ondown><onup>400</onup></control>
+<control type="label" id="451"><left>84</left><top>394</top><width>58</width><height>64</height><font>font27</font><textcolor>FFD6EF91</textcolor><label></label></control>
+<control type="label" id="471"><left>136</left><top>390</top><width>218</width><height>70</height><font>font20_title</font><textcolor>FFF2F0E9</textcolor><label></label></control>
+<control type="image" id="461"><left>82</left><top>400</top><width>58</width><height>48</height><aspectratio>keep</aspectratio><texture></texture></control>
+<control type="button" id="1020"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1020</onleft><onright>1020</onright><ondown>1020</ondown><onup>1020</onup></control>
+<control type="button" id="1021"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1021</onleft><onright>1021</onright><ondown>1021</ondown><onup>1021</onup></control>
+<control type="button" id="1022"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1022</onleft><onright>1022</onright><ondown>1022</ondown><onup>1022</onup></control>
+<control type="button" id="1023"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1023</onleft><onright>1023</onright><ondown>1023</ondown><onup>1023</onup></control>
+<control type="button" id="1024"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1024</onleft><onright>1024</onright><ondown>1024</ondown><onup>1024</onup></control>
+<control type="button" id="1025"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1025</onleft><onright>1025</onright><ondown>1025</ondown><onup>1025</onup></control>
+<control type="button" id="1026"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1026</onleft><onright>1026</onright><ondown>1026</ondown><onup>1026</onup></control>
+<control type="button" id="1027"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1027</onleft><onright>1027</onright><ondown>1027</ondown><onup>1027</onup></control>
+<control type="button" id="1028"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1028</onleft><onright>1028</onright><ondown>1028</ondown><onup>1028</onup></control>
+<control type="button" id="1029"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1029</onleft><onright>1029</onright><ondown>1029</ondown><onup>1029</onup></control>
+<control type="button" id="1030"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1030</onleft><onright>1030</onright><ondown>1030</ondown><onup>1030</onup></control>
+<control type="button" id="1031"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1031</onleft><onright>1031</onright><ondown>1031</ondown><onup>1031</onup></control>
+<control type="button" id="1032"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1032</onleft><onright>1032</onright><ondown>1032</ondown><onup>1032</onup></control>
+<control type="button" id="1033"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1033</onleft><onright>1033</onright><ondown>1033</ondown><onup>1033</onup></control>
+<control type="button" id="1034"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1034</onleft><onright>1034</onright><ondown>1034</ondown><onup>1034</onup></control>
+<control type="button" id="1035"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1035</onleft><onright>1035</onright><ondown>1035</ondown><onup>1035</onup></control>
+<control type="button" id="1036"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1036</onleft><onright>1036</onright><ondown>1036</ondown><onup>1036</onup></control>
+<control type="button" id="1037"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1037</onleft><onright>1037</onright><ondown>1037</ondown><onup>1037</onup></control>
+<control type="button" id="1038"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1038</onleft><onright>1038</onright><ondown>1038</ondown><onup>1038</onup></control>
+<control type="button" id="1039"><left>380</left><top>390</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1039</onleft><onright>1039</onright><ondown>1039</ondown><onup>1039</onup></control>
+<control type="button" id="402"><left>72</left><top>464</top><width>290</width><height>70</height>
+ <label></label><font>font27</font><textoffsetx>76</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1040</onleft><onright>1040</onright><ondown>403</ondown><onup>401</onup></control>
+<control type="label" id="452"><left>84</left><top>468</top><width>58</width><height>64</height><font>font27</font><textcolor>FFD6EF91</textcolor><label></label></control>
+<control type="label" id="472"><left>136</left><top>464</top><width>218</width><height>70</height><font>font20_title</font><textcolor>FFF2F0E9</textcolor><label></label></control>
+<control type="image" id="462"><left>82</left><top>474</top><width>58</width><height>48</height><aspectratio>keep</aspectratio><texture></texture></control>
+<control type="button" id="1040"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1040</onleft><onright>1040</onright><ondown>1040</ondown><onup>1040</onup></control>
+<control type="button" id="1041"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1041</onleft><onright>1041</onright><ondown>1041</ondown><onup>1041</onup></control>
+<control type="button" id="1042"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1042</onleft><onright>1042</onright><ondown>1042</ondown><onup>1042</onup></control>
+<control type="button" id="1043"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1043</onleft><onright>1043</onright><ondown>1043</ondown><onup>1043</onup></control>
+<control type="button" id="1044"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1044</onleft><onright>1044</onright><ondown>1044</ondown><onup>1044</onup></control>
+<control type="button" id="1045"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1045</onleft><onright>1045</onright><ondown>1045</ondown><onup>1045</onup></control>
+<control type="button" id="1046"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1046</onleft><onright>1046</onright><ondown>1046</ondown><onup>1046</onup></control>
+<control type="button" id="1047"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1047</onleft><onright>1047</onright><ondown>1047</ondown><onup>1047</onup></control>
+<control type="button" id="1048"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1048</onleft><onright>1048</onright><ondown>1048</ondown><onup>1048</onup></control>
+<control type="button" id="1049"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1049</onleft><onright>1049</onright><ondown>1049</ondown><onup>1049</onup></control>
+<control type="button" id="1050"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1050</onleft><onright>1050</onright><ondown>1050</ondown><onup>1050</onup></control>
+<control type="button" id="1051"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1051</onleft><onright>1051</onright><ondown>1051</ondown><onup>1051</onup></control>
+<control type="button" id="1052"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1052</onleft><onright>1052</onright><ondown>1052</ondown><onup>1052</onup></control>
+<control type="button" id="1053"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1053</onleft><onright>1053</onright><ondown>1053</ondown><onup>1053</onup></control>
+<control type="button" id="1054"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1054</onleft><onright>1054</onright><ondown>1054</ondown><onup>1054</onup></control>
+<control type="button" id="1055"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1055</onleft><onright>1055</onright><ondown>1055</ondown><onup>1055</onup></control>
+<control type="button" id="1056"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1056</onleft><onright>1056</onright><ondown>1056</ondown><onup>1056</onup></control>
+<control type="button" id="1057"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1057</onleft><onright>1057</onright><ondown>1057</ondown><onup>1057</onup></control>
+<control type="button" id="1058"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1058</onleft><onright>1058</onright><ondown>1058</ondown><onup>1058</onup></control>
+<control type="button" id="1059"><left>380</left><top>464</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1059</onleft><onright>1059</onright><ondown>1059</ondown><onup>1059</onup></control>
+<control type="button" id="403"><left>72</left><top>538</top><width>290</width><height>70</height>
+ <label></label><font>font27</font><textoffsetx>76</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1060</onleft><onright>1060</onright><ondown>404</ondown><onup>402</onup></control>
+<control type="label" id="453"><left>84</left><top>542</top><width>58</width><height>64</height><font>font27</font><textcolor>FFD6EF91</textcolor><label></label></control>
+<control type="label" id="473"><left>136</left><top>538</top><width>218</width><height>70</height><font>font20_title</font><textcolor>FFF2F0E9</textcolor><label></label></control>
+<control type="image" id="463"><left>82</left><top>548</top><width>58</width><height>48</height><aspectratio>keep</aspectratio><texture></texture></control>
+<control type="button" id="1060"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1060</onleft><onright>1060</onright><ondown>1060</ondown><onup>1060</onup></control>
+<control type="button" id="1061"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1061</onleft><onright>1061</onright><ondown>1061</ondown><onup>1061</onup></control>
+<control type="button" id="1062"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1062</onleft><onright>1062</onright><ondown>1062</ondown><onup>1062</onup></control>
+<control type="button" id="1063"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1063</onleft><onright>1063</onright><ondown>1063</ondown><onup>1063</onup></control>
+<control type="button" id="1064"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1064</onleft><onright>1064</onright><ondown>1064</ondown><onup>1064</onup></control>
+<control type="button" id="1065"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1065</onleft><onright>1065</onright><ondown>1065</ondown><onup>1065</onup></control>
+<control type="button" id="1066"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1066</onleft><onright>1066</onright><ondown>1066</ondown><onup>1066</onup></control>
+<control type="button" id="1067"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1067</onleft><onright>1067</onright><ondown>1067</ondown><onup>1067</onup></control>
+<control type="button" id="1068"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1068</onleft><onright>1068</onright><ondown>1068</ondown><onup>1068</onup></control>
+<control type="button" id="1069"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1069</onleft><onright>1069</onright><ondown>1069</ondown><onup>1069</onup></control>
+<control type="button" id="1070"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1070</onleft><onright>1070</onright><ondown>1070</ondown><onup>1070</onup></control>
+<control type="button" id="1071"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1071</onleft><onright>1071</onright><ondown>1071</ondown><onup>1071</onup></control>
+<control type="button" id="1072"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1072</onleft><onright>1072</onright><ondown>1072</ondown><onup>1072</onup></control>
+<control type="button" id="1073"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1073</onleft><onright>1073</onright><ondown>1073</ondown><onup>1073</onup></control>
+<control type="button" id="1074"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1074</onleft><onright>1074</onright><ondown>1074</ondown><onup>1074</onup></control>
+<control type="button" id="1075"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1075</onleft><onright>1075</onright><ondown>1075</ondown><onup>1075</onup></control>
+<control type="button" id="1076"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1076</onleft><onright>1076</onright><ondown>1076</ondown><onup>1076</onup></control>
+<control type="button" id="1077"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1077</onleft><onright>1077</onright><ondown>1077</ondown><onup>1077</onup></control>
+<control type="button" id="1078"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1078</onleft><onright>1078</onright><ondown>1078</ondown><onup>1078</onup></control>
+<control type="button" id="1079"><left>380</left><top>538</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1079</onleft><onright>1079</onright><ondown>1079</ondown><onup>1079</onup></control>
+<control type="button" id="404"><left>72</left><top>612</top><width>290</width><height>70</height>
+ <label></label><font>font27</font><textoffsetx>76</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1080</onleft><onright>1080</onright><ondown>405</ondown><onup>403</onup></control>
+<control type="label" id="454"><left>84</left><top>616</top><width>58</width><height>64</height><font>font27</font><textcolor>FFD6EF91</textcolor><label></label></control>
+<control type="label" id="474"><left>136</left><top>612</top><width>218</width><height>70</height><font>font20_title</font><textcolor>FFF2F0E9</textcolor><label></label></control>
+<control type="image" id="464"><left>82</left><top>622</top><width>58</width><height>48</height><aspectratio>keep</aspectratio><texture></texture></control>
+<control type="button" id="1080"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1080</onleft><onright>1080</onright><ondown>1080</ondown><onup>1080</onup></control>
+<control type="button" id="1081"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1081</onleft><onright>1081</onright><ondown>1081</ondown><onup>1081</onup></control>
+<control type="button" id="1082"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1082</onleft><onright>1082</onright><ondown>1082</ondown><onup>1082</onup></control>
+<control type="button" id="1083"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1083</onleft><onright>1083</onright><ondown>1083</ondown><onup>1083</onup></control>
+<control type="button" id="1084"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1084</onleft><onright>1084</onright><ondown>1084</ondown><onup>1084</onup></control>
+<control type="button" id="1085"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1085</onleft><onright>1085</onright><ondown>1085</ondown><onup>1085</onup></control>
+<control type="button" id="1086"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1086</onleft><onright>1086</onright><ondown>1086</ondown><onup>1086</onup></control>
+<control type="button" id="1087"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1087</onleft><onright>1087</onright><ondown>1087</ondown><onup>1087</onup></control>
+<control type="button" id="1088"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1088</onleft><onright>1088</onright><ondown>1088</ondown><onup>1088</onup></control>
+<control type="button" id="1089"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1089</onleft><onright>1089</onright><ondown>1089</ondown><onup>1089</onup></control>
+<control type="button" id="1090"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1090</onleft><onright>1090</onright><ondown>1090</ondown><onup>1090</onup></control>
+<control type="button" id="1091"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1091</onleft><onright>1091</onright><ondown>1091</ondown><onup>1091</onup></control>
+<control type="button" id="1092"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1092</onleft><onright>1092</onright><ondown>1092</ondown><onup>1092</onup></control>
+<control type="button" id="1093"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1093</onleft><onright>1093</onright><ondown>1093</ondown><onup>1093</onup></control>
+<control type="button" id="1094"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1094</onleft><onright>1094</onright><ondown>1094</ondown><onup>1094</onup></control>
+<control type="button" id="1095"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1095</onleft><onright>1095</onright><ondown>1095</ondown><onup>1095</onup></control>
+<control type="button" id="1096"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1096</onleft><onright>1096</onright><ondown>1096</ondown><onup>1096</onup></control>
+<control type="button" id="1097"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1097</onleft><onright>1097</onright><ondown>1097</ondown><onup>1097</onup></control>
+<control type="button" id="1098"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1098</onleft><onright>1098</onright><ondown>1098</ondown><onup>1098</onup></control>
+<control type="button" id="1099"><left>380</left><top>612</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1099</onleft><onright>1099</onright><ondown>1099</ondown><onup>1099</onup></control>
+<control type="button" id="405"><left>72</left><top>686</top><width>290</width><height>70</height>
+ <label></label><font>font27</font><textoffsetx>76</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1100</onleft><onright>1100</onright><ondown>406</ondown><onup>404</onup></control>
+<control type="label" id="455"><left>84</left><top>690</top><width>58</width><height>64</height><font>font27</font><textcolor>FFD6EF91</textcolor><label></label></control>
+<control type="label" id="475"><left>136</left><top>686</top><width>218</width><height>70</height><font>font20_title</font><textcolor>FFF2F0E9</textcolor><label></label></control>
+<control type="image" id="465"><left>82</left><top>696</top><width>58</width><height>48</height><aspectratio>keep</aspectratio><texture></texture></control>
+<control type="button" id="1100"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1100</onleft><onright>1100</onright><ondown>1100</ondown><onup>1100</onup></control>
+<control type="button" id="1101"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1101</onleft><onright>1101</onright><ondown>1101</ondown><onup>1101</onup></control>
+<control type="button" id="1102"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1102</onleft><onright>1102</onright><ondown>1102</ondown><onup>1102</onup></control>
+<control type="button" id="1103"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1103</onleft><onright>1103</onright><ondown>1103</ondown><onup>1103</onup></control>
+<control type="button" id="1104"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1104</onleft><onright>1104</onright><ondown>1104</ondown><onup>1104</onup></control>
+<control type="button" id="1105"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1105</onleft><onright>1105</onright><ondown>1105</ondown><onup>1105</onup></control>
+<control type="button" id="1106"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1106</onleft><onright>1106</onright><ondown>1106</ondown><onup>1106</onup></control>
+<control type="button" id="1107"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1107</onleft><onright>1107</onright><ondown>1107</ondown><onup>1107</onup></control>
+<control type="button" id="1108"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1108</onleft><onright>1108</onright><ondown>1108</ondown><onup>1108</onup></control>
+<control type="button" id="1109"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1109</onleft><onright>1109</onright><ondown>1109</ondown><onup>1109</onup></control>
+<control type="button" id="1110"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1110</onleft><onright>1110</onright><ondown>1110</ondown><onup>1110</onup></control>
+<control type="button" id="1111"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1111</onleft><onright>1111</onright><ondown>1111</ondown><onup>1111</onup></control>
+<control type="button" id="1112"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1112</onleft><onright>1112</onright><ondown>1112</ondown><onup>1112</onup></control>
+<control type="button" id="1113"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1113</onleft><onright>1113</onright><ondown>1113</ondown><onup>1113</onup></control>
+<control type="button" id="1114"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1114</onleft><onright>1114</onright><ondown>1114</ondown><onup>1114</onup></control>
+<control type="button" id="1115"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1115</onleft><onright>1115</onright><ondown>1115</ondown><onup>1115</onup></control>
+<control type="button" id="1116"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1116</onleft><onright>1116</onright><ondown>1116</ondown><onup>1116</onup></control>
+<control type="button" id="1117"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1117</onleft><onright>1117</onright><ondown>1117</ondown><onup>1117</onup></control>
+<control type="button" id="1118"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1118</onleft><onright>1118</onright><ondown>1118</ondown><onup>1118</onup></control>
+<control type="button" id="1119"><left>380</left><top>686</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1119</onleft><onright>1119</onright><ondown>1119</ondown><onup>1119</onup></control>
+<control type="button" id="406"><left>72</left><top>760</top><width>290</width><height>70</height>
+ <label></label><font>font27</font><textoffsetx>76</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1120</onleft><onright>1120</onright><ondown>400</ondown><onup>405</onup></control>
+<control type="label" id="456"><left>84</left><top>764</top><width>58</width><height>64</height><font>font27</font><textcolor>FFD6EF91</textcolor><label></label></control>
+<control type="label" id="476"><left>136</left><top>760</top><width>218</width><height>70</height><font>font20_title</font><textcolor>FFF2F0E9</textcolor><label></label></control>
+<control type="image" id="466"><left>82</left><top>770</top><width>58</width><height>48</height><aspectratio>keep</aspectratio><texture></texture></control>
+<control type="button" id="1120"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1120</onleft><onright>1120</onright><ondown>1120</ondown><onup>1120</onup></control>
+<control type="button" id="1121"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1121</onleft><onright>1121</onright><ondown>1121</ondown><onup>1121</onup></control>
+<control type="button" id="1122"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1122</onleft><onright>1122</onright><ondown>1122</ondown><onup>1122</onup></control>
+<control type="button" id="1123"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1123</onleft><onright>1123</onright><ondown>1123</ondown><onup>1123</onup></control>
+<control type="button" id="1124"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1124</onleft><onright>1124</onright><ondown>1124</ondown><onup>1124</onup></control>
+<control type="button" id="1125"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1125</onleft><onright>1125</onright><ondown>1125</ondown><onup>1125</onup></control>
+<control type="button" id="1126"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1126</onleft><onright>1126</onright><ondown>1126</ondown><onup>1126</onup></control>
+<control type="button" id="1127"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1127</onleft><onright>1127</onright><ondown>1127</ondown><onup>1127</onup></control>
+<control type="button" id="1128"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1128</onleft><onright>1128</onright><ondown>1128</ondown><onup>1128</onup></control>
+<control type="button" id="1129"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1129</onleft><onright>1129</onright><ondown>1129</ondown><onup>1129</onup></control>
+<control type="button" id="1130"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1130</onleft><onright>1130</onright><ondown>1130</ondown><onup>1130</onup></control>
+<control type="button" id="1131"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1131</onleft><onright>1131</onright><ondown>1131</ondown><onup>1131</onup></control>
+<control type="button" id="1132"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1132</onleft><onright>1132</onright><ondown>1132</ondown><onup>1132</onup></control>
+<control type="button" id="1133"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1133</onleft><onright>1133</onright><ondown>1133</ondown><onup>1133</onup></control>
+<control type="button" id="1134"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1134</onleft><onright>1134</onright><ondown>1134</ondown><onup>1134</onup></control>
+<control type="button" id="1135"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1135</onleft><onright>1135</onright><ondown>1135</ondown><onup>1135</onup></control>
+<control type="button" id="1136"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1136</onleft><onright>1136</onright><ondown>1136</ondown><onup>1136</onup></control>
+<control type="button" id="1137"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1137</onleft><onright>1137</onright><ondown>1137</ondown><onup>1137</onup></control>
+<control type="button" id="1138"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1138</onleft><onright>1138</onright><ondown>1138</ondown><onup>1138</onup></control>
+<control type="button" id="1139"><left>380</left><top>760</top><width>140</width><height>70</height>
+ <label></label><font>font20_title</font><textoffsetx>14</textoffsetx><align>left</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>1139</onleft><onright>1139</onright><ondown>1139</ondown><onup>1139</onup></control>
+<control type="image" id="350"><left>380</left><top>300</top><width>2</width><height>532</height><texture>accent.png</texture></control>
+<control type="label" id="303"><left>72</left><top>850</top><width>1776</width><height>44</height><font>font32</font><textcolor>FFF2F0E9</textcolor><label></label></control>
+<control type="textbox" id="304"><left>76</left><top>896</top><width>1772</width><height>58</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label></label></control>
+<control type="button" id="3000"><left>72</left><top>976</top><width>240</width><height>58</height>
+ <label>← Earlier</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>3020</onleft><onright>3001</onright><ondown>1000</ondown><onup>1000</onup></control>
+<control type="button" id="3001"><left>328</left><top>976</top><width>240</width><height>58</height>
+ <label>Now</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>3000</onleft><onright>3002</onright><ondown>1000</ondown><onup>1000</onup></control>
+<control type="button" id="3002"><left>584</left><top>976</top><width>240</width><height>58</height>
+ <label>Later →</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>3001</onleft><onright>3010</onright><ondown>1000</ondown><onup>1000</onup></control>
+<control type="button" id="3010"><left>840</left><top>976</top><width>260</width><height>58</height>
+ <label>Jump to day</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>3002</onleft><onright>3011</onright><ondown>1000</ondown><onup>1000</onup></control>
+<control type="button" id="3011"><left>1116</left><top>976</top><width>320</width><height>58</height>
+ <label>Channel group</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>3010</onleft><onright>3020</onright><ondown>1000</ondown><onup>1000</onup></control>
+<control type="button" id="3020"><left>1588</left><top>976</top><width>260</width><height>58</height>
+ <label>Back</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>3011</onleft><onright>3000</onright><ondown>1000</ondown><onup>1000</onup></control>
+</controls></window>

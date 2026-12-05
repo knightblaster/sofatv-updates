@@ -1,48 +1,106 @@
-# Maintaining SofaTV releases
+# Maintaining SofaTV 1.0 candidates
 
-The public repository contains app source, the modified shell, build tools and the public update verification key. Provider configuration, pCloud tokens, recordings, generated image seeds, desktop test profiles and private signing material must never be committed. Keep personalized provisioning material outside the public source/image/release folders; the signed public package must be identical for every box and contain no account secrets.
+## Release identity and current gate
 
-## Publish a future app release
+The user-facing **SofaTV 1.0 RC1** is numeric app/manifest **0.99.1**, GitHub tag **v1.0.0-rc.1**. Publish it as a **prerelease**, not Latest. Stable clients must continue receiving the existing 0.3.0 release until the candidate qualifies. Feature implementation is not physical qualification: [FEATURE-MATRIX.md](FEATURE-MATRIX.md) records partial/deferred scope; [VALIDATION.md](VALIDATION.md) records host evidence and remaining Pi/provider gates.
 
-1. Make and review the source changes. Preserve backwards compatibility of account/timer data so the previous app can still run after rollback. Update the source app/shell versions together for a new image.
-2. Run the backend tests: `nice -n 10 ionice -c 3 python3 -m unittest discover -s tests -v`. Test the native TV flow and recording changes, then test on the real Pi/provider before a broad rollout.
-3. Keep the existing Ed25519 private key **outside the checkout and public release assets**. A replacement key will not be trusted by already-flashed devices. The public anchor is `tools/trusted-update.pem`; the builder refuses a mismatching key.
-4. Build, for example:
+The manifest/bootstrap remains compatible with the v0.2 helper and accepts only three numeric version components. The prerelease label belongs to the GitHub tag, image name and release notes. Numeric app versions leave room for qualification: RC1 is `0.99.1`, a later RC is `0.99.2`, and qualified stable is `1.0.0`. The output app package is `SofaTV-app-0.99.1-rpi5-aarch64.zip`; the image remains named `SofaTV-Pi5-1.0.0-rc.1.img.gz` (with `private` in a personalized image name). The source workspace path does not define the app version.
+
+## Build and publish a candidate
+
+1. Preserve backward-compatible userdata migrations and rollback readability. Keep both add-on versions/core version aligned. Review changes to recording rules, cloud queue, library progress and settings restoration with data from 0.3.
+2. Run the appropriate backend/integration tests under `nice -n 10 ionice -c 3`, with at most four workers if parallelism is justified. Validate native Kodi screens and real synthetic media flows; keep physical Pi/TV/provider checks separately identified.
+3. Keep the existing Ed25519 private key outside the source checkout, image seed, box and public assets. The build tool verifies that it matches `tools/trusted-update.pem`. Do not generate a replacement for an ordinary release.
+4. Build the candidate app package using a separate tag:
 
 ```sh
-python3 tools/build_update.py --version 0.3.1 \
+python3 tools/build_update.py --version 0.99.1 \
+  --tag v1.0.0-rc.1 \
   --repo knightblaster/sofatv-updates \
   --key /private/backup/sofatv-update-private.pem \
   --out /path/to/release-assets
 ```
 
-5. Prepare release notes and a source archive of that exact app revision. Create a GitHub draft release tagged `v0.3.1` with `SofaTV-app-0.3.1-rpi5-aarch64.zip`, `sofatv-update.json`, `sofatv-update.sig`, source and checksums. Review the assets, then publish as a normal release and make it Latest. The feed uses GitHub's `/releases/latest/download/`; drafts and prereleases are not the production feed. Titles/notes can still clearly identify a preview.
-6. Download the published manifest, signature and ZIP anonymously, verify them with the image's public key, and test staging from the previous app version before asking users to install. Existing boxes on the same or newer version should report up to date.
+5. Prepare an explicit public asset list: generic Pi image, app ZIP, signed JSON/signature, source, instructions, checksum/build/validation files. Inspect ZIP/image content and asset hashes. Never glob a release folder that also contains personalized/private files.
+6. Upload a GitHub draft for review, then publish with `prerelease=true` and without making it Latest. Verify anonymously that both the candidate's signed direct asset URLs and the new Beta discovery code work. Confirm Stable still resolves to 0.3.0.
+7. Record exact test counts, native/media results, image hashes/filesystem checks and live-feed results in the final release validation. Do not copy historical test counts as current results.
 
-The manifest binds version, Pi 5 target, bootstrap compatibility, package size, SHA256 and a release URL in the configured repository. Packages can replace only `script.sofatv` and `skin.sofatv`. The stable helper/key, userdata, OS and FFmpeg tools cannot be replaced by this app-update path. Use a one-time new image for incompatible helper changes. Do not publish a different archive under an already installed version: boxes require a strictly newer version.
+Use these exact public asset names as an allowlist. Create the image and source/archive validation files only after final source changes. Keep public assets separate from personalized output:
 
-## How a published change reaches the Pi
+```text
+SofaTV-Pi5-1.0.0-rc.1.img.gz
+SofaTV-Pi5-1.0.0-rc.1.img.gz.sha256
+SofaTV-app-0.99.1-rpi5-aarch64.zip
+sofatv-update.json
+sofatv-update.sig
+SofaTV-1.0.0-rc.1-source.zip
+SofaTV-start-here.html
+README.md
+MAINTAINING.md
+FEATURE-MATRIX.md
+VALIDATION.md
+THIRD-PARTY-NOTICES.md
+LICENSE
+sofatv-home-preview.png
+sofatv-guide-preview.png
+sofatv-programme-preview.png
+sofatv-recordings-preview.png
+sofatv-controls-preview.png
+build-manifest.json
+image-validation.json
+ota-compatibility-validation.json
+release-validation.json
+native-validation.json
+timeshift-native-validation.json
+pcloud-validation.json
+whole-home-validation.json
+SHA256SUMS
+release-notes.md
+```
 
-Publishing a correctly signed, newer normal GitHub release as **Latest** is the deployment trigger. A 0.3.0 box polls at startup and roughly every 15 minutes (±60 seconds); no separate push signal or inbound connection is sent. Offline/busy boxes wait until they can check. Its persisted notice is shown once per downloaded version. Manual installation remains the default; optional automatic installation uses the same current playback/recording safety gates.
+The setup page references the generic image, guide preview, feature matrix and validation document; those references must resolve in the delivered layout or use direct release asset URLs. A downloaded HTML attachment does not automatically download its siblings. The source ZIP includes the tools and dependency/license notices; exclude `image-seed`, caches and local build/test profiles. A clean Git source checkout uses `tools/fetch_ffmpeg.py` to restore the pinned ARM dependency before building. The aggregate checksum file must describe only public files. Do not upload `Your-SofaTV-1.0-setup.html`, any personalized image/checksum/manifest, private notes, credential files, work directories or signing keys.
 
-The first 0.3.0 app update can be installed on an existing 0.2.0 image without reflashing: bootstrap version 1 and the trusted key/activation formats are unchanged. A 0.2.0 box still checks about every six hours until that update is installed, or the user can use **Updates → Check and download updates**. A 0.1.0 box needs the one-time helper-enabled image flash.
+Candidate fixes cannot reuse app version 0.99.1 after any box has installed it. For a later candidate, increment the numeric version (for example `--version 0.99.2 --tag v1.0.0-rc.2`) and repeat qualification. Do not hide fixes by overwriting an existing ZIP/version.
 
-Do not describe every requested change as automatically deployable through app OTA. UI, scheduling, upload and other app/shell changes fit this path; a kernel, firmware, system dependency or boot-helper change needs separate packaging and validation. Maintain backwards-compatible userdata so rollback can still open the account, timers and cloud queue.
+After qualification, build stable using `--version 1.0.0 --tag v1.0.0`. It is strictly newer than 0.99.1/0.99.2, so candidate boxes can upgrade normally. Publish stable as a normal Latest release only after the gates pass. Numeric versions change the add-on/core metadata and therefore the package bytes; sign and verify the new stable package. An unchanged numeric version must still never be reused for changed code.
 
-## Wi-Fi and pCloud maintenance
+## How updates reach a box
 
-Wi-Fi uses LibreELEC’s built-in ConnMan/network settings. Do not add another wireless daemon or put a passphrase in app data, source, image seed or logs. Keep the no-network first-setup entry reachable by remote. Physical radio scanning/reconnection, regulatory-domain settings and sustained throughput require a Pi test.
+The default Stable channel uses `/releases/latest/download/`. The opt-in Beta channel queries the public releases API (a bounded recent list), rejects drafts and verifies each usable manifest/signature before choosing the highest compatible numeric app version. Asset and package paths must belong to the configured repository. Same-package caching never skips fresh signed metadata verification.
 
-pCloud capture is **local USB first, upload later**. Verify both US/EU API host selection, credential-free errors, streamed upload memory use, interruptions, restart recovery and retry backoff. Never remove local files automatically or treat an HTTP 200 alone as a successful upload: confirm pCloud’s API result and file metadata. Keep deterministic remote folders/names so retries do not accumulate duplicate filenames. A paused/interrupted part can be uploaded again from its start; do not promise byte-range resume.
+The new app polls on startup and about every 15 minutes (±60 seconds), with bounded outage backoff. There is no push broker or inbound management port. Automatic installation is off by default; when enabled, local-time maintenance hours (including overnight windows) are additional to playback/upload/recording safety checks. A rolled-back candidate requires deliberate manual retry or a newer numeric release. Switching repository/channel invalidates the pending install selection.
 
-Keep all pCloud authorization per device, local and permission-restricted. Public setup uses **Recordings → pCloud uploads → Link/relink with computer** and the computer link tool’s `--credentials /private/pcloud-link.json` argument; keep that credential file outside the repository and release assets. A separately prepared personal image may be prelinked, but must never be uploaded as the generic public image. Use dedicated temporary test files for an authorized real-account smoke test, and record the outcome without token values. Do not transfer a desktop account database or raw credential store into the release. Native upload/pairing tests and API mocks do not prove sustained Wi-Fi recording/upload performance.
+Old 0.2/0.3 apps do not have the Beta selector. A prerelease is therefore not an automatic upgrade path for those clients. The helper can verify compatible numeric signed packages, but offering a specific candidate requires a separately validated migration mechanism or a candidate image. Do not replace the stable feed merely to make a hardware-unqualified candidate discoverable.
 
-## Pi image
+The app-update path covers only `script.sofatv` and `skin.sofatv`. It cannot change the trusted helper/key, OS/kernel/firmware or FFmpeg Tools. Full-system maintenance and security updates remain a separate responsibility and must be tested; do not market this as full-system OTA.
 
-See README.md for image assembly. `tools/fetch_ffmpeg.py` restores the pinned official LibreELEC dependency in a Git checkout. Keep official FFmpeg Tools architecture/version unchanged unless separately tested on the image. Its binaries are included in the source ZIP/release image and ignored by Git to keep source history small.
+## Private data and personalized images
 
-The initial release is a hardware-untested preview. Host tests do not validate ARM shared-library loading, systemd drop-in behaviour on a Pi, HDMI-CEC or provider performance. Keep these limits visible in release notes until tested. The app updater does not provision or deploy Android/CoreELEC versions.
+No IPTV login, Wi-Fi password, pCloud token, recording or signing private key may enter a public package. Account data is permission-restricted on the box, not encrypted against physical card access. Detailed playback logs may expose URLs and remain disabled by default.
 
-## Key custody
+The generic image seed must contain no provider/pCloud configuration. A personalized private image is an explicit separate output, built from a private verified connection file and kept in a restricted directory; its filename must contain `private`. Never attach it, its checksum, raw credential file, desktop account database or a local maintenance note to GitHub. Scan actual source/ZIP/filesystem contents for the real token before publishing, without printing the token.
 
-Maintain two private backups of the signing key. Do not put it in GitHub Actions, release attachments, a source ZIP or a box. The public verification key is safe to publish. For the first image, key generation was a local maintenance operation; subsequent builds must reuse that same key. A key compromise requires an out-of-band replacement image because this app updater intentionally cannot change its own root of trust.
+Use the private localhost linking helper for generic boxes:
+
+```sh
+python3 tools/link_pcloud.py --credentials /private/pcloud-link.json
+```
+
+The helper sends a token only to a literal private-LAN Pi address with its temporary pairing code. It does not render tokens into its page or follow redirects. Keep credential files and the signing key in private backups outside source/release folders.
+
+## DVR, buffer and cloud qualification
+
+- Test recurring series/keyword/weekly rules across guide refresh, account changes, timezone boundaries, duplicate IDs and conflicts. New-only depends on episode/new metadata; missing data must be visible rather than guessed.
+- Verify approximately 15-second recording parts and 64 MiB TS bounds, actual duration metadata, interrupted reconnects and local/cloud discontinuities. Timeshift is a different optional bounded live buffer; it adds startup/live delay and needs real USB/codec testing.
+- Exercise shared same-channel incoming capture, provider connection priorities, chase playback, global resume/seek, keep-forever, explicit deletion and verified-only cleanup. There is no household connection coordinator; budgets remain per box.
+- pCloud requires local USB capture first. Uploads/checksums/manifests and downloads must preserve local files on error. US SHA1/EU SHA256 verification precedes verified state. Checkpointed parts are not byte-range resumable uploads.
+- Verify cached inventory on a second box, expired-link renewal through the loopback HLS proxy, range seeking, account revocation, missing drives, checksum mismatch, quota/full-account errors and manifest publication retries. Use only authorized synthetic media for a live-account smoke test.
+- Settings backup/restore excludes logins/video and is account-validated. Run `Maintenance(store).recover()` before constructing playback/cloud consumers. A restricted journal rolls database rows/preferences back after an interrupted restore; malformed or wrong-account journals are kept and block startup. Test failure during the second preference write and after database commit. Diagnostics must omit raw logs, paths, tokens and account/network details. A Settings PIN is not per-channel parental control.
+
+## Image and hardware gates
+
+Use the pinned official LibreELEC 12.2.1 Pi 5 base and official ARM FFmpeg Tools dependency. The builder is rootless, accepts regular files and checks the resulting ext4 filesystem. Preserve boot partition/UUID linkage, enabled add-on metadata and executable bits. The fixed 2 GiB storage intentionally omits the upstream resize marker; never enable a destructive resize of the preinstalled data.
+
+Before stable promotion, boot real cards on Pi 5, test both target televisions and CEC/USB remotes, Wi-Fi scanning/reconnection and Ethernet, supported codecs/resolutions/frame rates/audio, temperature/throttling, realistic full-size catalogues and the real provider. Complete the seven-day soak and long sports recording/upload/recovery runs. Simulated journals cannot certify real power-loss recovery, and a desktop Kodi test is not Pi emulation.
+
+Keep multiview, VOD/catch-up, automatic commercial/overrun detection, remote access, other hardware ports, full favourites/resume synchronization and a household scheduler clearly deferred until separately built and validated.

@@ -51,10 +51,43 @@ class UpdatePolicy:
         settings=read_json(self.settings,{})
         return isinstance(settings,dict) and settings.get('auto_install') is True
 
+    def preferences(self):
+        settings=read_json(self.settings,{})
+        return dict(settings) if isinstance(settings,dict) else {}
+
+    def maintenance(self):
+        settings=self.preferences();window=settings.get('maintenance')
+        if window is None:return None
+        if (not isinstance(window,dict) or set(window)!={'start','end'}
+            or any(isinstance(window[k],bool) or not isinstance(window[k],int) or not 0<=window[k]<=23 for k in window)
+            or window['start']==window['end']):
+            return {'invalid':True}
+        return dict(window)
+
+    def set_maintenance(self, start_hour=None, end_hour=None):
+        settings=self.preferences()
+        if start_hour is None and end_hour is None:settings.pop('maintenance',None)
+        else:
+            if (any(isinstance(value,bool) or not isinstance(value,int) or not 0<=value<=23 for value in (start_hour,end_hour))
+                or start_hour==end_hour):
+                raise ValueError('Choose different start/end hours between 0 and 23, or Anytime.')
+            settings['maintenance']={'start':start_hour,'end':end_hour}
+        atomic_json(self.settings,settings)
+
+    def within_maintenance(self, local_hour=None):
+        window=self.maintenance()
+        if window is None:return True
+        if window.get('invalid'):return False
+        hour=time.localtime().tm_hour if local_hour is None else local_hour
+        if isinstance(hour,bool) or not isinstance(hour,int) or not 0<=hour<=23:return False
+        start,end=window['start'],window['end']
+        return start<=hour<end if start<end else hour>=start or hour<end
+
     def set_auto_install(self, enabled):
         if not isinstance(enabled,bool):
             raise ValueError('Automatic update installation must be on or off.')
-        atomic_json(self.settings,{'auto_install':enabled})
+        settings=self.preferences();settings['auto_install']=enabled
+        atomic_json(self.settings,settings)
 
     def should_auto_install(self, staged, safe, activation=None):
         """A rolled-back release requires a deliberate manual retry.
@@ -63,7 +96,7 @@ class UpdatePolicy:
         checking its activation journal, an opt-in automatic install would keep
         reinstalling that release on every successful rollback/restart.
         """
-        if not safe or not self.auto_install_enabled() or not isinstance(staged,dict):
+        if not safe or not self.auto_install_enabled() or not self.within_maintenance() or not isinstance(staged,dict):
             return False
         try:
             candidate=version(staged.get('version'))

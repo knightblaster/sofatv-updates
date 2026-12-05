@@ -64,56 +64,57 @@ def schedule(window, guide=True):
 
 
 def show_recordings(window):
-    timers=Timers(window.store);options=timers.options()
-    rows=timers.list()
-    rows=sorted(rows,key=lambda r:(0 if r['state'] in ACTIVE else 1,r['start']))[:150]
-    choices=['Schedule selected channel from guide','Schedule selected channel manually',
-             'Recording folder: '+(options['folder'] or 'Choose a USB drive folder'),
-             'Provider connection limit: '+str(options['connections']),
-             'pCloud uploads: '+('Connected' if Cloud(window.store,timers).options()['connected'] else 'Not linked')]
-    choices.extend('%s · %s · %s'%(r['state'].upper(),local_stamp(r['event_start']),r['title']) for r in rows)
-    selected=xbmcgui.Dialog().select('Recordings',choices)
+    from .ui_screens import show_library
+    show_library(window.store,window.selected(),owner=window)
+
+
+def recording_settings(store):
+    from .library import Library
+    timers=Timers(store);cloud=Cloud(store,timers);library=Library(store,timers,cloud)
+    capacity=library.capacity();options=timers.options()
+    free=capacity.get('free_bytes',0)/1024**3
+    hours=capacity.get('estimated_hours',0)
+    choices=['Recording folder: '+(options['folder'] or 'Choose a USB / SSD folder'),
+             'Provider connections allocated to this box: '+str(options['connections']),
+             'Storage: %.1f GiB free · about %.1f hours at 10 Mb/s'%(free,hours),
+             'Remove old watched local copies · verified cloud only']
+    selected=xbmcgui.Dialog().select('Recording storage',choices)
     try:
-        if selected in (0,1):schedule(window,selected==0)
+        if selected==0:
+            folder=xbmcgui.Dialog().browseSingle(0,'Choose a folder on your USB / SSD recording drive','files','',False,False,options['folder'] or '/var/media/')
+            if folder:timers.set_folder(folder);xbmcgui.Dialog().notification('SofaTV','Recording folder selected')
+        elif selected==1:
+            chosen=xbmcgui.Dialog().select('Connections your provider permits',['1','2','3','4'],preselect=options['connections']-1)
+            if chosen>=0:
+                timers.set_connections(chosen+1)
+                xbmcgui.Dialog().ok('Connection budget',
+                    'This limit applies to this box. Allocate your subscription’s total across both TVs and other devices. Recording takes priority over live viewing when no spare connection remains.')
         elif selected==2:
-            folder=xbmcgui.Dialog().browseSingle(0,'Choose a folder on your USB recording drive','files','',False,False,
-                                               options['folder'] or '/var/media/')
-            if folder:
-                timers.set_folder(folder)
-                xbmcgui.Dialog().notification('SofaTV','Recording folder selected')
+            xbmcgui.Dialog().ok('Recording storage',
+                '%.1f GiB free · approximately %.1f hours at 10 Mb/s.[CR]Actual bitrate and padding change capacity.[CR][CR]FAT32 has a 4 GB file limit. SofaTV records bounded segments and does not format drives.[CR]Keep enough space for events, padding and the live buffer.'%(free,hours))
         elif selected==3:
-            chosen=xbmcgui.Dialog().select('Connections your provider permits',['1','2','3','4'],
-                                          preselect=options['connections']-1)
-            if chosen>=0:timers.set_connections(chosen+1)
-        elif selected==4:
-            show_cloud(window)
-        elif selected>=5:
-            row=rows[selected-5]
-            if row['state'] in ACTIVE:
-                if xbmcgui.Dialog().yesno('Cancel recording?',row['title']+'[CR]Recorded parts, if any, will be kept.'):
-                    timers.cancel(row['id'])
-            else:
-                files=timers.files(row)
-                message=row['title']+'[CR]'+row['state'].upper()+'[CR]'+row['message']
-                jobs=Cloud(window.store,timers).jobs(row['id'])
-                if jobs:
-                    uploaded=sum(j['state']=='uploaded' for j in jobs)
-                    message+='[CR]pCloud: %s/%s files uploaded'%(uploaded,len(jobs))
-                if files and xbmcgui.Dialog().yesno('Play recording?',message):
-                    window.store.command('play-recording',row['id'])
-                elif not files:
-                    xbmcgui.Dialog().ok('Recording details',message)
+            chosen=xbmcgui.Dialog().select('Minimum age',['7 days','14 days','30 days','90 days'])
+            if chosen>=0 and xbmcgui.Dialog().yesno('Remove old local copies?',
+                'Only watched recordings older than this age with verified pCloud copies are eligible. Keep-forever recordings and cloud copies are kept. Local deletion cannot be undone.'):
+                if xbmcgui.Window(10000).getProperty('sofatv.current-recording'):
+                    xbmcgui.Dialog().ok('Stop playback first','Stop recording playback before cleaning up local copies.');return
+                result=library.cleanup((7,14,30,90)[chosen],cloud_verified_only=True,watched_only=True)
+                xbmcgui.Dialog().ok('Storage cleanup',str(result)+'[CR]Cloud copies were kept.')
     except (RecordingError,OSError,ValueError) as exc:
-        xbmcgui.Dialog().ok('Recordings',str(exc) if isinstance(exc,RecordingError) else 'The selected drive or setting could not be used.')
+        xbmcgui.Dialog().ok('Recording storage',str(exc) if isinstance(exc,RecordingError) else 'Check the selected drive or setting.')
 
 
 def show_updates(window, updates):
     staged=updates.staged()
     policy=UpdatePolicy(window.store,xbmcaddon.Addon().getAddonInfo('version'))
+    maintenance=policy.maintenance()
+    hours='Any time' if maintenance is None else 'Needs attention' if maintenance.get('invalid') else '%02d:00–%02d:00'%(maintenance['start'],maintenance['end'])
     choices=['Check and download updates','Install downloaded update'+(' · '+staged['version'] if staged else ''),
              'GitHub repository: '+(updates.repo() or 'Not configured'),
              'Restore previous app version',
-             'Install automatically when idle: '+('On' if policy.auto_install_enabled() else 'Off')]
+             'Install automatically when idle: '+('On' if policy.auto_install_enabled() else 'Off'),
+             'Release channel: '+updates.channel().capitalize(),
+             'Automatic-update hours: '+hours]
     selected=xbmcgui.Dialog().select('Updates · '+window.store.meta('update_status','Ready'),choices)
     if selected==0:
         window.store.command('check-update')
@@ -135,6 +136,21 @@ def show_updates(window, updates):
         if not enable or xbmcgui.Dialog().yesno('Automatic app updates?',
             'Signed updates install when playback is stopped and no recording is active or due within ten minutes. The app restarts. Settings and USB recordings stay on the box.'):
             policy.set_auto_install(enable)
+    elif selected==5:
+        channel=xbmcgui.Dialog().select('Release channel',['Stable · qualified releases','Beta · release candidates'],preselect=1 if updates.channel()=='beta' else 0)
+        if channel>=0 and (channel==0 or xbmcgui.Dialog().yesno('Enable beta releases?',
+            'Beta builds include features still undergoing hardware validation. Signed updates and rollback remain required.')):
+            updates.set_channel('stable' if channel==0 else 'beta');window.store.command('check-update')
+    elif selected==6:
+        choice=xbmcgui.Dialog().select('Automatic-update hours',['Any time when idle','Choose a local-time window'])
+        if choice==0:policy.set_maintenance()
+        elif choice==1:
+            start=xbmcgui.Dialog().select('Start hour · box local time',['%02d:00'%i for i in range(24)],preselect=2)
+            if start<0:return
+            end=xbmcgui.Dialog().select('End hour · box local time',['%02d:00'%i for i in range(24)],preselect=5)
+            if end>=0:
+                try:policy.set_maintenance(start,end)
+                except ValueError:xbmcgui.Dialog().ok('Choose different hours','The start and end hours must differ. Playback and recordings still block installation.')
 
 
 def show_cloud(window):

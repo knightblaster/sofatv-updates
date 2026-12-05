@@ -8,7 +8,7 @@ if base.resolve()!=skin.resolve():
 for p in skin.rglob('*.xml'):
  p.write_text(p.read_text().replace('skin.estuary','skin.sofatv'),encoding='utf-8')
 p=skin/'addon.xml'
-r=E.parse(p);r.getroot().set('name','SofaTV Shell');r.getroot().set('version','0.3.0');r.getroot().set('provider-name','SofaTV; Estuary by phil65 and Ichabod Fletchman')
+r=E.parse(p);r.getroot().set('name','SofaTV Shell');r.getroot().set('version','0.99.1');r.getroot().set('provider-name','SofaTV; Estuary by phil65 and Ichabod Fletchman')
 r.write(p,encoding='utf-8',xml_declaration=True)
 (skin/'xml/Home.xml').write_text('''<?xml version="1.0" encoding="UTF-8"?><window>
 <defaultcontrol>10</defaultcontrol><onload>RunScript(script.sofatv)</onload><controls>
@@ -30,7 +30,7 @@ for device,keys in [('keyboard',{'home':'RunScript(script.sofatv)','f1':'RunScri
  d=E.SubElement(glob,device)
  for k,v in keys.items():E.SubElement(d,k).text=v
 full=E.SubElement(key,'FullscreenVideo')
-for device,keys in [('keyboard',{'pageup':'RunScript(script.sofatv,next)','pagedown':'RunScript(script.sofatv,previous)','x':'RunScript(script.sofatv,stop)','escape':'RunScript(script.sofatv)','backspace':'RunScript(script.sofatv)'}),('remote',{'channelplus':'RunScript(script.sofatv,next)','channelminus':'RunScript(script.sofatv,previous)','back':'RunScript(script.sofatv)','stop':'RunScript(script.sofatv,stop)','guide':'RunScript(script.sofatv,guide)'})]:
+for device,keys in [('keyboard',{'pageup':'RunScript(script.sofatv,next)','pagedown':'RunScript(script.sofatv,previous)','x':'RunScript(script.sofatv,stop)','escape':'RunScript(script.sofatv)','backspace':'RunScript(script.sofatv)','left':'RunScript(script.sofatv,rewind)','right':'RunScript(script.sofatv,forward)','return':'RunScript(script.sofatv,controls)','enter':'RunScript(script.sofatv,controls)','space':'RunScript(script.sofatv,pause)'}),('remote',{'channelplus':'RunScript(script.sofatv,next)','channelminus':'RunScript(script.sofatv,previous)','back':'RunScript(script.sofatv)','stop':'RunScript(script.sofatv,stop)','guide':'RunScript(script.sofatv,guide)','left':'RunScript(script.sofatv,rewind)','right':'RunScript(script.sofatv,forward)','select':'RunScript(script.sofatv,controls)','info':'RunScript(script.sofatv,controls)','pause':'RunScript(script.sofatv,pause)','record':'RunScript(script.sofatv,record)'})]:
  d=E.SubElement(full,device)
  for k,v in keys.items():E.SubElement(d,k).text=v
 E.indent(key);E.ElementTree(key).write(user/'keymaps/sofatv.xml',encoding='utf-8',xml_declaration=True)

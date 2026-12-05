@@ -1,109 +1,121 @@
-<?xml version="1.0" encoding="UTF-8"?><window>
-<defaultcontrol always="true">200</defaultcontrol><coordinates><system>1</system></coordinates><controls>
+<?xml version="1.0" encoding="UTF-8"?><window><defaultcontrol always="true">200</defaultcontrol><coordinates><system>1</system></coordinates><controls>
 <control type="image"><left>0</left><top>0</top><width>1920</width><height>1080</height><texture>background.png</texture></control>
-<control type="label" id="1"><left>72</left><top>48</top><width>400</width><height>65</height><font>font60</font><textcolor>FFF2F0E9</textcolor><label>sofa[COLOR FFD6EF91]tv[/COLOR]</label></control>
-<control type="label" id="2"><left>76</left><top>121</top><width>600</width><height>35</height><font>font13</font><textcolor>FFAFBDC0</textcolor><label>YOUR CHANNELS. ONE REMOTE.</label></control>
-<control type="label" id="3"><left>1560</left><top>56</top><width>280</width><height>55</height><font>font37</font><textcolor>FFF2F0E9</textcolor><label>$INFO[System.Time]</label><align>right</align></control>
-<control type="label" id="4"><left>1190</left><top>119</top><width>650</width><height>35</height><font>font13</font><textcolor>FFAFBDC0</textcolor><label>$INFO[System.Date]</label><align>right</align></control>
-<control type="image"><left>72</left><top>179</top><width>1776</width><height>2</height><texture>line.png</texture></control>
+<control type="label" id="1"><left>72</left><top>42</top><width>400</width><height>65</height><font>font60</font><textcolor>FFF2F0E9</textcolor><label>sofa[COLOR FFD6EF91]tv[/COLOR]</label></control>
+<control type="label" id="2"><left>76</left><top>114</top><width>960</width><height>35</height><font>font13</font><textcolor>FFC1CDD0</textcolor><label>YOUR CHANNELS. ONE REMOTE.</label></control>
+<control type="label" id="3"><left>1560</left><top>50</top><width>280</width><height>55</height><font>font37</font><textcolor>FFF2F0E9</textcolor><label>$INFO[System.Time]</label><align>right</align></control>
+<control type="label" id="4"><left>1190</left><top>114</top><width>650</width><height>35</height><font>font13</font><textcolor>FFC1CDD0</textcolor><label>$INFO[System.Date]</label><align>right</align></control>
+<control type="image"><left>72</left><top>172</top><width>1776</width><height>2</height><texture>line.png</texture></control>
 <control type="group"><visible>!String.IsEqual(Window.Property(sofatv.setup),true)</visible>
-<control type="button" id="401"><left>72</left><top>207</top><width>188</width><height>62</height>
-    <label>Live TV</label><font>font27</font><textoffsetx>22</textoffsetx><align>center</align>
-    <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor>
-    <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
-    <onleft>405</onleft><onright>402</onright><ondown>100</ondown><onup>100</onup></control>
-<control type="button" id="402"><left>276</left><top>207</top><width>210</width><height>62</height>
-    <label>Favourites</label><font>font27</font><textoffsetx>22</textoffsetx><align>center</align>
-    <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor>
-    <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
-    <onleft>401</onleft><onright>403</onright><ondown>100</ondown><onup>100</onup></control>
-<control type="button" id="403"><left>502</left><top>207</top><width>160</width><height>62</height>
-    <label>Guide</label><font>font27</font><textoffsetx>22</textoffsetx><align>center</align>
-    <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor>
-    <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
-    <onleft>402</onleft><onright>404</onright><ondown>100</ondown><onup>100</onup></control>
-<control type="button" id="404"><left>678</left><top>207</top><width>180</width><height>62</height>
-    <label>Search</label><font>font27</font><textoffsetx>22</textoffsetx><align>center</align>
-    <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor>
-    <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
-    <onleft>403</onleft><onright>409</onright><ondown>100</ondown><onup>100</onup></control>
-<control type="button" id="409"><left>874</left><top>207</top><width>228</width><height>62</height>
-    <label>Recordings</label><font>font27</font><textoffsetx>22</textoffsetx><align>center</align>
-    <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor>
-    <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
-    <onleft>404</onleft><onright>410</onright><ondown>100</ondown><onup>100</onup></control>
-<control type="button" id="410"><left>1118</left><top>207</top><width>190</width><height>62</height>
-    <label>Updates</label><font>font27</font><textoffsetx>22</textoffsetx><align>center</align>
-    <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor>
-    <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
-    <onleft>409</onleft><onright>405</onright><ondown>100</ondown><onup>100</onup></control>
-<control type="button" id="405"><left>1658</left><top>207</top><width>190</width><height>62</height>
-    <label>Settings</label><font>font27</font><textoffsetx>22</textoffsetx><align>center</align>
-    <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor>
-    <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
-    <onleft>410</onleft><onright>401</onright><ondown>100</ondown><onup>100</onup></control>
-<control type="label" id="301"><left>420</left><top>304</top><width>850</width><height>66</height><font>font45</font><textcolor>FFF2F0E9</textcolor><label>Live TV</label></control>
-<control type="label" id="302"><left>423</left><top>374</top><width>850</width><height>40</height><font>font20_title</font><textcolor>FFAFBDC0</textcolor><label>Pick something good.</label></control>
-<control type="label" id="6"><left>76</left><top>325</top><width>300</width><height>35</height><font>font13</font><textcolor>FFAFBDC0</textcolor><label>CHANNEL GROUPS</label></control>
-<control type="image"><left>1318</left><top>324</top><width>2</width><height>600</height><texture>line.png</texture></control>
-<control type="list" id="200"><left>72</left><top>390</top><width>310</width><height>530</height>
- <onleft>405</onleft><onright>100</onright><onup>401</onup><ondown>200</ondown><pagecontrol>0</pagecontrol><scrolltime>80</scrolltime>
- <itemlayout width="310" height="64"><control type="label"><left>18</left><top>0</top><width>274</width><height>64</height><font>font27</font><label>$INFO[ListItem.Label]</label><textcolor>FFAFBDC0</textcolor></control></itemlayout>
- <focusedlayout width="310" height="64"><control type="image"><width>310</width><height>60</height><texture>selection.png</texture></control><control type="image"><width>5</width><height>60</height><texture>accent.png</texture><visible>Control.HasFocus(200)</visible></control><control type="label"><left>18</left><width>274</width><height>64</height><font>font27</font><label>$INFO[ListItem.Label]</label><textcolor>FFF2F0E9</textcolor></control></focusedlayout>
- </control>
-<control type="list" id="100"><left>420</left><top>440</top><width>850</width><height>480</height>
- <onleft>200</onleft><onright>405</onright><onup>401</onup><ondown>100</ondown><scrolltime>80</scrolltime>
- <itemlayout width="850" height="96">
-  <control type="label"><left>16</left><width>75</width><height>85</height><font>font27</font><textcolor>FFAFBDC0</textcolor><label>$INFO[ListItem.Property(number)]</label></control>
-  <control type="label"><left>106</left><top>7</top><width>668</width><height>44</height><font>font32</font><textcolor>FFF2F0E9</textcolor><label>$INFO[ListItem.Label]</label></control>
-  <control type="label"><left>108</left><top>50</top><width>650</width><height>32</height><font>font20_title</font><textcolor>FFAFBDC0</textcolor><label>$INFO[ListItem.Label2]</label></control>
-  <control type="label"><left>785</left><width>50</width><height>80</height><font>font27</font><textcolor>FFD6EF91</textcolor><label>$INFO[ListItem.Property(star)]</label></control>
- </itemlayout>
- <focusedlayout width="850" height="96">
-  <control type="image"><width>850</width><height>90</height><texture>selection.png</texture></control>
-  <control type="image"><width>5</width><height>90</height><texture>accent.png</texture><visible>Control.HasFocus(100)</visible></control>
-  <control type="label"><left>16</left><width>75</width><height>85</height><font>font27</font><textcolor>FFD6EF91</textcolor><label>$INFO[ListItem.Property(number)]</label></control>
-  <control type="label"><left>106</left><top>7</top><width>668</width><height>44</height><font>font32</font><textcolor>FFF2F0E9</textcolor><label>$INFO[ListItem.Label]</label></control>
-  <control type="label"><left>108</left><top>50</top><width>650</width><height>32</height><font>font20_title</font><textcolor>FFAFBDC0</textcolor><label>$INFO[ListItem.Label2]</label></control>
-  <control type="label"><left>785</left><width>50</width><height>80</height><font>font27</font><textcolor>FFD6EF91</textcolor><label>$INFO[ListItem.Property(star)]</label></control>
- </focusedlayout></control>
-<control type="textbox" id="309"><left>430</left><top>470</top><width>810</width><height>350</height><font>font27</font><textcolor>FFAFBDC0</textcolor><label></label></control>
-<control type="label" id="303"><left>1364</left><top>332</top><width>478</width><height>90</height><font>font37</font><textcolor>FFF2F0E9</textcolor><label>Your next watch</label></control>
-<control type="textbox" id="304"><left>1368</left><top>454</top><width>468</width><height>430</height><font>font27</font><textcolor>FFAFBDC0</textcolor><label></label></control>
-<control type="label" id="9"><left>1368</left><top>870</top><width>460</width><height>55</height><font>font27</font><textcolor>FFD6EF91</textcolor><label>OK to watch / choose programme</label></control>
+<control type="button" id="412"><left>72</left><top>201</top><width>180</width><height>62</height>
+ <label>Home</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>405</onleft><onright>401</onright><ondown>200</ondown><onup>200</onup></control>
+<control type="button" id="401"><left>268</left><top>201</top><width>180</width><height>62</height>
+ <label>Live TV</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>412</onleft><onright>403</onright><ondown>200</ondown><onup>200</onup></control>
+<control type="button" id="403"><left>464</left><top>201</top><width>180</width><height>62</height>
+ <label>Guide</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>401</onleft><onright>409</onright><ondown>200</ondown><onup>200</onup></control>
+<control type="button" id="409"><left>660</left><top>201</top><width>230</width><height>62</height>
+ <label>Recordings</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>403</onleft><onright>404</onright><ondown>200</ondown><onup>200</onup></control>
+<control type="button" id="404"><left>906</left><top>201</top><width>180</width><height>62</height>
+ <label>Search</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>409</onleft><onright>405</onright><ondown>200</ondown><onup>200</onup></control>
+<control type="button" id="405"><left>1658</left><top>201</top><width>190</width><height>62</height>
+ <label>Settings</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>404</onleft><onright>412</onright><ondown>200</ondown><onup>200</onup></control>
+<control type="label" id="301"><left>420</left><top>291</top><width>860</width><height>66</height><font>font45</font><textcolor>FFF2F0E9</textcolor><label>Welcome home</label></control>
+<control type="label" id="302"><left>423</left><top>361</top><width>850</width><height>40</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label>Pick up where you left off.</label></control>
+<control type="label" id="6"><left>76</left><top>312</top><width>300</width><height>35</height><font>font13</font><textcolor>FFC1CDD0</textcolor><label>YOUR TELEVISION</label></control>
+<control type="image"><left>1318</left><top>312</top><width>2</width><height>555</height><texture>line.png</texture></control>
+<control type="list" id="200"><left>72</left><top>377</top><width>310</width><height>448</height><onleft>405</onleft><onright>100</onright><onup>412</onup><ondown>200</ondown><scrolltime>70</scrolltime><itemlayout width="310" height="64"><control type="label"><left>18</left><width>276</width><height>64</height><font>font27</font><label>$INFO[ListItem.Label]</label><textcolor>FFC1CDD0</textcolor></control></itemlayout><focusedlayout width="310" height="64"><control type="image"><width>310</width><height>60</height><texture>selection.png</texture></control><control type="image"><width>5</width><height>60</height><texture>accent.png</texture><visible>Control.HasFocus(200)</visible></control><control type="label"><left>18</left><width>276</width><height>64</height><font>font27</font><label>$INFO[ListItem.Label]</label><textcolor>FFF2F0E9</textcolor></control></focusedlayout></control>
+<control type="list" id="100"><left>420</left><top>422</top><width>850</width><height>416</height><onleft>200</onleft><onright>416</onright><onup>412</onup><ondown>415</ondown><scrolltime>70</scrolltime>
+<itemlayout width="850" height="104">
+<control type="image"><left>16</left><top>16</top><width>78</width><height>64</height><aspectratio>keep</aspectratio><texture>$INFO[ListItem.Art(icon)]</texture><visible>!String.IsEmpty(ListItem.Art(icon))</visible></control>
+<control type="label"><left>16</left><width>80</width><height>90</height><font>font27</font><textcolor>FFD6EF91</textcolor><label>$INFO[ListItem.Property(number)]</label><visible>String.IsEmpty(ListItem.Art(icon))</visible></control>
+<control type="label"><left>108</left><top>8</top><width>665</width><height>46</height><font>font32</font><textcolor>FFF2F0E9</textcolor><label>$INFO[ListItem.Label]</label></control>
+<control type="label"><left>110</left><top>57</top><width>655</width><height>35</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label>$INFO[ListItem.Label2]</label></control>
+<control type="label"><left>790</left><width>44</width><height>85</height><font>font27</font><textcolor>FFD6EF91</textcolor><label>$INFO[ListItem.Property(star)]</label></control>
+</itemlayout>
+<focusedlayout width="850" height="104">
+<control type="image"><width>850</width><height>100</height><texture>selection.png</texture></control>
+<control type="image"><width>5</width><height>100</height><texture>accent.png</texture><visible>Control.HasFocus(100)</visible></control>
+<control type="image"><width>850</width><height>3</height><texture>white.png</texture><visible>Control.HasFocus(100) + String.IsEqual(Window(Home).Property(sofatv.high_contrast),true)</visible></control>
+<control type="image"><left>16</left><top>16</top><width>78</width><height>64</height><aspectratio>keep</aspectratio><texture>$INFO[ListItem.Art(icon)]</texture><visible>!String.IsEmpty(ListItem.Art(icon))</visible></control>
+<control type="label"><left>16</left><width>80</width><height>90</height><font>font27</font><textcolor>FFD6EF91</textcolor><label>$INFO[ListItem.Property(number)]</label><visible>String.IsEmpty(ListItem.Art(icon))</visible></control>
+<control type="label"><left>108</left><top>8</top><width>665</width><height>46</height><font>font32</font><textcolor>FFF2F0E9</textcolor><label>$INFO[ListItem.Label]</label></control>
+<control type="label"><left>110</left><top>57</top><width>655</width><height>35</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label>$INFO[ListItem.Label2]</label></control>
+<control type="label"><left>790</left><width>44</width><height>85</height><font>font27</font><textcolor>FFD6EF91</textcolor><label>$INFO[ListItem.Property(star)]</label></control>
+</focusedlayout>
+</control>
+<control type="textbox" id="309"><left>436</left><top>452</top><width>810</width><height>350</height><font>font27</font><textcolor>FFC1CDD0</textcolor><label></label></control>
+<control type="label" id="303"><left>1364</left><top>319</top><width>478</width><height>90</height><font>font37</font><textcolor>FFF2F0E9</textcolor><label>Your next watch</label></control>
+<control type="textbox" id="304"><left>1368</left><top>430</top><width>468</width><height>430</height><font>font27</font><textcolor>FFC1CDD0</textcolor><label></label></control>
+<control type="button" id="415"><left>420</left><top>881</top><width>180</width><height>58</height>
+ <label>Watch</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>418</onleft><onright>416</onright><ondown>100</ondown><onup>100</onup></control>
+<control type="button" id="416"><left>612</left><top>881</top><width>180</width><height>58</height>
+ <label>Details</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>415</onleft><onright>417</onright><ondown>100</ondown><onup>100</onup></control>
+<control type="button" id="417"><left>804</left><top>881</top><width>200</width><height>58</height>
+ <label>Favourite</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>416</onleft><onright>418</onright><ondown>100</ondown><onup>100</onup></control>
+<control type="button" id="418"><left>1016</left><top>881</top><width>254</width><height>58</height>
+ <label>Organize</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>417</onleft><onright>415</onright><ondown>100</ondown><onup>100</onup></control>
 </control>
 <control type="group"><visible>String.IsEqual(Window.Property(sofatv.setup),true)</visible>
 <control type="label" id="20"><left>110</left><top>265</top><width>1000</width><height>150</height><font>font60</font><textcolor>FFF2F0E9</textcolor><label>A little setup.[CR]Then, feet up.</label></control>
-<control type="textbox" id="21"><left>116</left><top>455</top><width>990</width><height>150</height><font>font32</font><textcolor>FFAFBDC0</textcolor><label>Scan the code with your phone.[CR]Enter your provider details once, then pick up the remote.</label></control>
+<control type="textbox" id="21"><left>116</left><top>455</top><width>990</width><height>150</height><font>font32</font><textcolor>FFC1CDD0</textcolor><label>Scan the code with your phone.[CR]Enter your provider details once, then pick up the remote.</label></control>
 <control type="label" id="22"><left>116</left><top>625</top><width>1050</width><height>55</height><font>font37</font><textcolor>FFD6EF91</textcolor><label>$INFO[Window(Home).Property(sofatv.address)]</label></control>
 <control type="label" id="23"><left>116</left><top>698</top><width>1000</width><height>60</height><font>font45</font><textcolor>FFF2F0E9</textcolor><label>Setup code: $INFO[Window(Home).Property(sofatv.code)]</label></control>
-<control type="textbox" id="24"><left>116</left><top>780</top><width>980</width><height>70</height><font>font20_title</font><textcolor>FFAFBDC0</textcolor><label>Phone and TV must use the same home network.[CR]No address? Choose Wi-Fi / network setup below.</label></control>
+<control type="textbox" id="24"><left>116</left><top>780</top><width>980</width><height>70</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label>Phone and TV must use the same home network.[CR]No address? Choose Wi-Fi / network setup below.</label></control>
 <control type="image"><left>1290</left><top>275</top><width>500</width><height>500</height><texture>white.png</texture><visible>!String.IsEmpty(Window(Home).Property(sofatv.qr))</visible></control>
 <control type="image"><left>1306</left><top>291</top><width>468</width><height>468</height><aspectratio>keep</aspectratio><texture>$INFO[Window(Home).Property(sofatv.qr)]</texture><visible>!String.IsEmpty(Window(Home).Property(sofatv.qr))</visible></control>
-<control type="textbox" id="26"><left>1290</left><top>390</top><width>500</width><height>300</height><font>font32</font><textcolor>FFAFBDC0</textcolor><label>Connect this box first.[CR][CR]Choose Wi-Fi / network setup, or plug in Ethernet.</label><visible>String.IsEmpty(Window(Home).Property(sofatv.qr))</visible></control>
-<control type="label" id="25"><left>1288</left><top>792</top><width>510</width><height>60</height><font>font32</font><textcolor>FFAFBDC0</textcolor><label>Your sofa is waiting.</label><align>center</align></control>
+<control type="textbox" id="26"><left>1290</left><top>390</top><width>500</width><height>300</height><font>font32</font><textcolor>FFC1CDD0</textcolor><label>Connect this box first.[CR][CR]Choose Wi-Fi / network setup, or plug in Ethernet.</label><visible>String.IsEmpty(Window(Home).Property(sofatv.qr))</visible></control>
+<control type="label" id="25"><left>1288</left><top>792</top><width>510</width><height>60</height><font>font32</font><textcolor>FFC1CDD0</textcolor><label>Your sofa is waiting.</label><align>center</align></control>
 <control type="button" id="411"><left>116</left><top>872</top><width>380</width><height>62</height>
-    <label>Wi-Fi / network setup</label><font>font27</font><textoffsetx>22</textoffsetx><align>center</align>
-    <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor>
-    <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
-    <onleft>408</onleft><onright>406</onright><ondown>406</ondown><onup>406</onup></control>
+ <label>Wi-Fi / network setup</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>408</onleft><onright>406</onright><ondown>406</ondown><onup>406</onup></control>
 <control type="button" id="406"><left>514</left><top>872</top><width>260</width><height>62</height>
-    <label>New setup code</label><font>font27</font><textoffsetx>22</textoffsetx><align>center</align>
-    <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor>
-    <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
-    <onleft>411</onleft><onright>407</onright><ondown>411</ondown><onup>411</onup></control>
+ <label>New setup code</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>411</onleft><onright>407</onright><ondown>411</ondown><onup>411</onup></control>
 <control type="button" id="407"><left>792</left><top>872</top><width>180</width><height>62</height>
-    <label>Close</label><font>font27</font><textoffsetx>22</textoffsetx><align>center</align>
-    <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor>
-    <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
-    <onleft>406</onleft><onright>408</onright><ondown>411</ondown><onup>411</onup><visible>String.IsEqual(Window(Home).Property(sofatv.configured),true)</visible></control>
+ <label>Close</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>406</onleft><onright>408</onright><ondown>411</ondown><onup>411</onup><visible>String.IsEqual(Window(Home).Property(sofatv.configured),true)</visible></control>
 <control type="button" id="408"><left>990</left><top>872</top><width>470</width><height>62</height>
-    <label>Enter account with remote</label><font>font27</font><textoffsetx>22</textoffsetx><align>center</align>
-    <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor>
-    <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
-    <onleft>407</onleft><onright>411</onright><ondown>411</ondown><onup>411</onup></control>
+ <label>Enter account with remote</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>407</onleft><onright>411</onright><ondown>411</ondown><onup>411</onup></control>
 </control>
 <control type="image"><left>72</left><top>967</top><width>1776</width><height>2</height><texture>line.png</texture></control>
-<control type="label" id="30"><left>76</left><top>987</top><width>1120</width><height>40</height><font>font13</font><textcolor>FFAFBDC0</textcolor><label>$INFO[Window(Home).Property(sofatv.status)]</label></control>
-<control type="label" id="31"><left>1210</left><top>987</top><width>630</width><height>40</height><font>font13</font><textcolor>FFAFBDC0</textcolor><label>OK  Watch     Menu / long OK  Favourite</label><align>right</align></control>
+<control type="label" id="30"><left>76</left><top>987</top><width>1120</width><height>40</height><font>font13</font><textcolor>FFC1CDD0</textcolor><label>$INFO[Window(Home).Property(sofatv.status)]</label></control>
+<control type="label" id="31"><left>1210</left><top>987</top><width>630</width><height>40</height><font>font13</font><textcolor>FFC1CDD0</textcolor><label>OK Select     Back Watch     Info Details</label><align>right</align></control>
 </controls></window>

@@ -15,7 +15,7 @@ from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 
-VERSION = '0.3.0'
+VERSION = '0.99.1'
 MAX_JSON = 32 * 1024 * 1024
 MAX_EPG = 64 * 1024 * 1024
 
@@ -101,6 +101,13 @@ class Store:
                 CREATE TABLE IF NOT EXISTS commands(
                     id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT,payload TEXT);
             ''')
+            with self.connect() as db:
+                db.execute('''CREATE TABLE IF NOT EXISTS programme_metadata(
+                    channel TEXT,start INTEGER,episode_id TEXT,is_new INTEGER,category TEXT,
+                    PRIMARY KEY(channel,start))''')
+            with self.connect() as db:
+                db.executescript('''CREATE TABLE IF NOT EXISTS channel_art(id TEXT PRIMARY KEY,icon TEXT);
+                    CREATE TABLE IF NOT EXISTS programme_art(channel TEXT,start INTEGER,icon TEXT,PRIMARY KEY(channel,start));''')
         os.chmod(self.database, 0o600)
 
     @contextlib.contextmanager
@@ -129,7 +136,7 @@ class Store:
         changed = previous is None or any(previous[k] != config[k] for k in ('server','username','password'))
         if changed:
             with self.connect() as db:
-                for table in ('categories','channels','programmes','favourites','commands','meta'):
+                for table in ('categories','channels','programmes','favourites','commands','meta','channel_art','programme_art','programme_metadata'):
                     db.execute('DELETE FROM ' + table)
         atomic_json(self.config_file, config)
         self.command('refresh')
@@ -144,7 +151,7 @@ class Store:
             db.execute('INSERT OR REPLACE INTO meta VALUES(?,?)', (key, str(value)))
 
     def command(self, kind, payload=''):
-        if kind not in ('refresh','play','stop','pair','configure','play-recording','check-update','install-update','rollback-update','pair-cloud'):
+        if kind not in ('refresh','play','stop','pair','configure','play-recording','check-update','install-update','rollback-update','pair-cloud','record-now','timeshift-pause','go-live','previous-channel','play-cloud','download-cloud','delete-cloud','refresh-cloud-library','backup-settings','restore-settings','diagnostics','refresh-rules','timeshift-seek','apply-config'):
             raise ValueError('Unknown command')
         with self.connect() as db:
             # Switching quickly should replace queued tuning requests, not play each one.
@@ -175,6 +182,17 @@ class Store:
             db.execute('INSERT OR REPLACE INTO meta VALUES(?,?)', ('catalog_updated',now))
             db.execute('INSERT OR REPLACE INTO meta VALUES(?,?)', ('status','Channels are ready'))
         self.set_meta('revision', time.time_ns())
+
+    def set_channel_art(self, values):
+        rows=[]
+        for ident,address in values.items():
+            try:
+                url=urlsplit(str(address))
+                if url.scheme in ('http','https') and url.hostname and not url.username and not url.password and len(str(address))<=2048:
+                    rows.append((str(ident),str(address)))
+            except ValueError:pass
+        with self.connect() as db:
+            db.execute('DELETE FROM channel_art');db.executemany('INSERT OR REPLACE INTO channel_art VALUES(?,?)',rows)
 
     def categories(self):
         with self.connect() as db:
@@ -218,11 +236,18 @@ class Store:
         return result
 
     def programmes(self, epg_id, now=None, limit=8):
-        now = int(time.time()) if now is None else now
+        now=int(time.time()) if now is None else now
         with self.connect() as db:
-            return [dict(r) for r in db.execute(
-                'SELECT * FROM programmes WHERE channel=? AND stop>? ORDER BY start LIMIT ?',
-                (epg_id,now,limit)).fetchall()]
+            rows=[dict(r) for r in db.execute(
+                """SELECT p.*,m.episode_id,m.is_new,m.category,COALESCE(a.icon,'') AS icon
+                    FROM programmes p LEFT JOIN programme_metadata m ON m.channel=p.channel AND m.start=p.start
+                    LEFT JOIN programme_art a ON a.channel=p.channel AND a.start=p.start
+                    WHERE p.channel=? AND p.stop>? ORDER BY p.start LIMIT ?""",(epg_id,now,limit))]
+        from .artwork import Artwork
+        art=Artwork(self)
+        for row in rows:row['icon']=art.local(row.get('icon',''))
+        return rows
+
 
 
 class XtreamClient:
@@ -276,6 +301,7 @@ class XtreamClient:
                       for g in groups if isinstance(g,dict) and 'category_id' in g]
         known = {g[0] for g in categories}
         channels = []
+        self.channel_icons={}
         for i,s in enumerate(streams):
             if not isinstance(s,dict):
                 continue
@@ -285,6 +311,7 @@ class XtreamClient:
             category = str(s.get('category_id','other'))
             if category not in known:
                 categories.append((category,'Other')); known.add(category)
+            self.channel_icons[sid]=str(s.get('stream_icon') or '')
             channels.append((sid,clean_text(s.get('name') or 'Channel '+sid),category,
                              str(s.get('epg_channel_id') or '')[:512],i+1))
         return categories,channels
@@ -322,8 +349,13 @@ def import_epg(store, data, now=None):
     now = int(time.time()) if now is None else now
     with store.connect() as db:
         known = {r[0] for r in db.execute('SELECT DISTINCT epg_id FROM channels')}
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='channel_options'").fetchone():
+            from .experience import account
+            known.update(r[0] for r in db.execute('SELECT epg_id FROM channel_options WHERE account=? AND epg_id IS NOT NULL',(account(store),)))
         db.execute('CREATE TEMP TABLE guide AS SELECT * FROM programmes WHERE 0')
-        batch, imported = [], 0
+        batch, metadata, artwork, imported = [], [], [], 0
+        db.execute('CREATE TEMP TABLE guide_art AS SELECT * FROM programme_art WHERE 0')
+        db.execute('CREATE TEMP TABLE guide_metadata AS SELECT * FROM programme_metadata WHERE 0')
         try:
             context = ET.iterparse(io.BytesIO(data),events=('start','end'))
             _,root = next(context)
@@ -340,17 +372,31 @@ def import_epg(store, data, now=None):
                     if stop>now and start<now+14*86400 and stop>start:
                         batch.append((element.get('channel'),start,stop,
                             clean_text(element.findtext('title'),200),clean_text(element.findtext('desc'),1600)))
+                        episode=element.find('episode-num')
+                        episode_id=((episode.get('system','')+':'+(episode.text or '').strip())[:512] if episode is not None else '')
+                        is_new=1 if element.find('new') is not None or element.find('premiere') is not None else (0 if element.find('previously-shown') is not None else None)
+                        metadata.append((element.get('channel'),start,episode_id,is_new,clean_text(element.findtext('category'),100)))
+                        art=element.find('icon');address=art.get('src','') if art is not None else ''
+                        if address.startswith(('http://','https://')) and len(address)<2048:artwork.append((element.get('channel'),start,address))
                     if len(batch)>=500:
                         db.executemany('INSERT INTO guide VALUES(?,?,?,?,?)',batch)
-                        imported+=len(batch); batch=[]
+                        db.executemany('INSERT OR REPLACE INTO guide_metadata VALUES(?,?,?,?,?)',metadata)
+                        db.executemany('INSERT OR REPLACE INTO guide_art VALUES(?,?,?)',artwork)
+                        imported+=len(batch); batch=[];metadata=[];artwork=[]
                 root.clear()
             if batch:
                 db.executemany('INSERT INTO guide VALUES(?,?,?,?,?)',batch); imported+=len(batch)
+                db.executemany('INSERT OR REPLACE INTO guide_metadata VALUES(?,?,?,?,?)',metadata)
+                db.executemany('INSERT OR REPLACE INTO guide_art VALUES(?,?,?)',artwork)
         except (ET.ParseError, ValueError, StopIteration):
             raise ProviderError('The provider guide could not be read. The saved guide was kept.') from None
         if imported:
             db.execute('DELETE FROM programmes')
             db.execute('INSERT OR REPLACE INTO programmes SELECT * FROM guide')
+            db.execute('DELETE FROM programme_metadata')
+            db.execute('INSERT OR REPLACE INTO programme_metadata SELECT * FROM guide_metadata')
+            db.execute('DELETE FROM programme_art')
+            db.execute('INSERT OR REPLACE INTO programme_art SELECT * FROM guide_art')
     if imported:
         store.set_meta('epg_updated',int(time.time()))
         store.set_meta('revision',time.time_ns())

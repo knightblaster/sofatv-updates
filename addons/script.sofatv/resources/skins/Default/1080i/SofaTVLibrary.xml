@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?><window><defaultcontrol always="true">900</defaultcontrol><coordinates><system>1</system></coordinates><controls>
+<control type="image"><left>0</left><top>0</top><width>1920</width><height>1080</height><texture>background.png</texture></control>
+<control type="label" id="1"><left>72</left><top>42</top><width>400</width><height>65</height><font>font60</font><textcolor>FFF2F0E9</textcolor><label>sofa[COLOR FFD6EF91]tv[/COLOR]</label></control>
+<control type="label" id="2"><left>76</left><top>114</top><width>960</width><height>35</height><font>font13</font><textcolor>FFC1CDD0</textcolor><label>YOUR RECORDINGS · READY WHEN YOU ARE</label></control>
+<control type="label" id="3"><left>1560</left><top>50</top><width>280</width><height>55</height><font>font37</font><textcolor>FFF2F0E9</textcolor><label>$INFO[System.Time]</label><align>right</align></control>
+<control type="label" id="4"><left>1190</left><top>114</top><width>650</width><height>35</height><font>font13</font><textcolor>FFC1CDD0</textcolor><label>$INFO[System.Date]</label><align>right</align></control>
+<control type="image"><left>72</left><top>172</top><width>1776</width><height>2</height><texture>line.png</texture></control>
+<control type="button" id="700"><left>72</left><top>201</top><width>208</width><height>60</height>
+ <label>Recorded</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>711</onleft><onright>701</onright><ondown>900</ondown><onup>900</onup></control>
+<control type="button" id="701"><left>296</left><top>201</top><width>208</width><height>60</height>
+ <label>Upcoming</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>700</onleft><onright>702</onright><ondown>900</ondown><onup>900</onup></control>
+<control type="button" id="702"><left>520</left><top>201</top><width>208</width><height>60</height>
+ <label>Recording</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>701</onleft><onright>703</onright><ondown>900</ondown><onup>900</onup></control>
+<control type="button" id="703"><left>744</left><top>201</top><width>208</width><height>60</height>
+ <label>Failed</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>702</onleft><onright>704</onright><ondown>900</ondown><onup>900</onup></control>
+<control type="button" id="704"><left>968</left><top>201</top><width>208</width><height>60</height>
+ <label>pCloud</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>703</onleft><onright>710</onright><ondown>900</ondown><onup>900</onup></control>
+<control type="button" id="710"><left>1308</left><top>201</top><width>250</width><height>60</height>
+ <label>← Previous</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>704</onleft><onright>711</onright><ondown>900</ondown><onup>900</onup></control>
+<control type="button" id="711"><left>1588</left><top>201</top><width>260</width><height>60</height>
+ <label>Next →</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>710</onleft><onright>700</onright><ondown>900</ondown><onup>900</onup></control>
+<control type="label" id="301"><left>72</left><top>282</top><width>1170</width><height>58</height><font>font37</font><textcolor>FFF2F0E9</textcolor><label>Your recordings</label></control>
+<control type="label" id="302"><left>76</left><top>342</top><width>1170</width><height>35</height><font>font20_title</font><textcolor>FFF2F0E9</textcolor><label></label></control>
+<control type="list" id="900"><left>72</left><top>397</top><width>1198</width><height>456</height><onleft>605</onleft><onright>600</onright><onup>700</onup><ondown>600</ondown><scrolltime>70</scrolltime>
+ <itemlayout width="1198" height="114"><control type="label"><left>18</left><top>5</top><width>1018</width><height>48</height><font>font32</font><textcolor>FFF2F0E9</textcolor><label>$INFO[ListItem.Label]</label></control><control type="label"><left>20</left><top>54</top><width>1158</width><height>33</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label>$INFO[ListItem.Label2]</label></control></itemlayout><focusedlayout width="1198" height="114"><control type="image"><width>1198</width><height>110</height><texture>selection.png</texture></control><control type="image"><width>5</width><height>110</height><texture>accent.png</texture><visible>Control.HasFocus(900)</visible></control><control type="image"><width>1198</width><height>3</height><texture>white.png</texture><visible>Control.HasFocus(900) + String.IsEqual(Window(Home).Property(sofatv.high_contrast),true)</visible></control><control type="label"><left>18</left><top>5</top><width>1018</width><height>48</height><font>font32</font><textcolor>FFF2F0E9</textcolor><label>$INFO[ListItem.Label]</label></control><control type="label"><left>20</left><top>54</top><width>1158</width><height>33</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label>$INFO[ListItem.Label2]</label></control></focusedlayout></control>
+<control type="textbox" id="309"><left>95</left><top>422</top><width>1135</width><height>360</height><font>font27</font><textcolor>FFC1CDD0</textcolor><label></label></control>
+<control type="image"><left>1318</left><top>300</top><width>2</width><height>565</height><texture>line.png</texture></control>
+<control type="label" id="303"><left>1364</left><top>316</top><width>478</width><height>100</height><font>font37</font><textcolor>FFF2F0E9</textcolor><label></label></control>
+<control type="textbox" id="304"><left>1368</left><top>430</top><width>468</width><height>410</height><font>font27</font><textcolor>FFC1CDD0</textcolor><label></label></control>
+<control type="button" id="600"><left>72</left><top>925</top><width>230</width><height>64</height>
+ <label>Options</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>605</onleft><onright>601</onright><ondown>900</ondown><onup>900</onup></control>
+<control type="button" id="601"><left>318</left><top>925</top><width>230</width><height>64</height>
+ <label>Storage</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>600</onleft><onright>602</onright><ondown>900</ondown><onup>900</onup></control>
+<control type="button" id="602"><left>564</left><top>925</top><width>200</width><height>64</height>
+ <label>Rules</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>601</onleft><onright>603</onright><ondown>900</ondown><onup>900</onup></control>
+<control type="button" id="603"><left>780</left><top>925</top><width>200</width><height>64</height>
+ <label>pCloud</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>602</onleft><onright>604</onright><ondown>900</ondown><onup>900</onup></control>
+<control type="button" id="604"><left>996</left><top>925</top><width>180</width><height>64</height>
+ <label>Search</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>603</onleft><onright>606</onright><ondown>900</ondown><onup>900</onup></control>
+<control type="button" id="606"><left>1192</left><top>925</top><width>260</width><height>64</height>
+ <label>Manual timer</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>604</onleft><onright>605</onright><ondown>900</ondown><onup>900</onup></control>
+<control type="button" id="605"><left>1588</left><top>925</top><width>260</width><height>64</height>
+ <label>Back</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>606</onleft><onright>600</onright><ondown>900</ondown><onup>900</onup></control>
+<control type="label" id="30"><left>76</left><top>1010</top><width>1770</width><height>36</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label>Select a recording for playback, progress, keep and deletion options.</label></control>
+</controls></window>

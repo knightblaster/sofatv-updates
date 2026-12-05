@@ -10,7 +10,7 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'addons/script.sofatv'))
 from resources.lib.core import Store
 from resources.lib.recording import Timers
-from resources.lib.cloud import Cloud, CloudError, UploadPaused, PCloudClient, validate_config, ROOT_FOLDER, CHUNK
+from resources.lib.cloud import Cloud, CloudError, UploadPaused, PCloudClient, validate_config, ROOT_FOLDER, CHUNK, file_digests
 
 SECRET='synthetic-private-test-token'
 CONFIG={'host':'api.pcloud.com','token':SECRET,'token_type':'auth','enabled':True}
@@ -125,11 +125,12 @@ class QueueTests(unittest.TestCase):
             def __init__(self,config):self.config=config
             def verify(self):return {'userid':2 if self.config['token']=='different-account' else 1}
             def folder(self,parentid,name):parent.calls.append(('folder',parentid,name));return 10 if parentid==0 else 11
-            def upload_file(self,folder,path,allowed,progress):
+            def upload_file(self,folder,path,allowed=lambda:True,progress=lambda sent,total:None):
                 if not allowed():raise UploadPaused('Busy')
                 if parent.fail[0]:raise OSError('unsafe credential echo '+SECRET)
                 parent.calls.append(('file',folder,path.name));progress(path.stat().st_size,path.stat().st_size)
-                return {'fileid':100,'size':path.stat().st_size}
+                return {'fileid':100+len(parent.calls),'size':path.stat().st_size}
+            def verify_file(self,fileid,path,allowed=lambda:True):return file_digests(path,allowed)
         self.factory=Client
         self.cloud=Cloud(self.store,self.timers,Client,clock=lambda:self.clock[0])
         self.cloud.set_config(CONFIG)

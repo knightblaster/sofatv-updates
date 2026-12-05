@@ -1,139 +1,117 @@
-# SofaTV · Pi 5 preview 0.3.0
+# SofaTV 1.0 RC1 · Raspberry Pi 5
 
-A dedicated, remote-operated Xtream live-TV interface for a Raspberry Pi 5 connected by HDMI. The supplied `.img.gz` is the flashable deliverable. This is an initial preview: it has not been boot-tested on a physical Pi 5 or validated with the intended provider or televisions.
+SofaTV is a remote-operated Xtream live-TV and DVR appliance built on LibreELEC 12.2.1 / Kodi 21.3. This is the **first 1.0 release candidate**, with numeric app version **0.99.1** and release tag **v1.0.0-rc.1**. It is not a hardware-qualified stable 1.0 release: physical Pi boot, the two target TVs/CEC remotes, the real IPTV provider and the seven-day soak test remain outstanding.
 
-Download the flashable image, source and setup guide from the **[latest GitHub release](https://github.com/knightblaster/sofatv-updates/releases/latest)**.
+The [candidate release](https://github.com/knightblaster/sofatv-updates/releases/tag/v1.0.0-rc.1) is a GitHub **prerelease**, not Latest. The existing stable feed remains on 0.3.0. See [FEATURE-MATRIX.md](FEATURE-MATRIX.md) for the original 17-area roadmap and its implemented, partial and deferred items, and [VALIDATION.md](VALIDATION.md) for evidence and remaining gates.
 
-## Included
+## What is in the candidate
 
-- LibreELEC 12.2.1 / Kodi 21.3 Pi 5 aarch64 playback foundation.
-- A custom 1920×1080 TV interface; provider categories, paged channel lists, search, favourites, and per-channel now/next/upcoming information.
-- Direct Xtream authentication and live-channel APIs; TS and HLS options.
-- Ethernet or the Pi 5’s built-in Wi-Fi, with a first-setup Wi-Fi button and remote-friendly instructions for LibreELEC’s network controls.
-- QR-assisted phone setup over the local network, plus an on-screen keyboard fallback.
-- Pairing codes expire after ten minutes; changes require opening setup on the TV. Repeated code attempts are rate-limited. The endpoint cannot read back account credentials.
-- SQLite cache and background catalogue/guide updates. A failed refresh keeps saved data. This does not make live video available without an Internet connection.
-- One playback session per box, channel-change command coalescing, and up to two retries for an unsuccessful tune. No speculative background channel connections.
-- Persistent future recording timers, guide selection or manual channel/date/time entry, configurable padding, and playback of saved recordings.
-- Optional pCloud copies of recorded files, queued from the local USB drive and uploaded when the TV is idle, with retry status and no automatic deletion of local recordings.
-- Signed GitHub Releases app updates with checksum verification, startup/15-minute polling, an available-update notice, idle-only installation, startup health checking and restoration of the previous app.
-- Automatic application startup; LibreELEC's existing Kodi process supervisor restarts Kodi if it crashes. System updates are set to manual.
+- Dedicated native TV home, live-channel browser, grid programme guide, programme details and recording-library screens. Recent/favourite channels, Continue Watching, channel/programme/recording search and visible recording states.
+- Channel rename/number/hide controls, guide-ID mapping, remembered navigation, larger text, high-contrast focus and optional last-channel startup.
+- Playback controls for pause/seek/Go Live, Record Now, previous channel, audio/subtitle tracks, synchronization and picture shape. Essential actions are reachable without a long press; TV-specific CEC mapping still needs testing.
+- Record Now, guide/manual timers, padding, editable future timers, recurring series/keyword/weekly rules, duplicate handling, priorities and conflict choices. A rule can persist beyond the currently downloaded guide.
+- Recording views for Recorded, Upcoming, Recording, Failed and Cloud; playback while capture continues, resume/watched state, keep-forever and explicit local/cloud deletion choices.
+- Optional bounded local live-pause buffer. Recordings are captured as compressed-copy parts, normally about 15 seconds with a 64 MiB TS size cap. Actual HLS boundaries depend on stream keyframes. Part duration metadata supports one recording timeline across local and cloud playback.
+- pCloud upload checkpoints per part, checksum verification, cached whole-home recording inventory, cloud playback through a loopback HLS proxy, and verified downloads. Local files are retained unless explicitly removed or an eligible cleanup operation is requested.
+- Storage capacity estimates, settings-only backup/restore, optional Settings PIN and credential-free diagnostics.
+- Signed app/shell OTA, startup/about-15-minute checks, Stable/Beta channels, opt-in idle installation, optional maintenance hours and rollback protection.
 
-## Install or update, then connect
+## Fresh installation
 
-**Already running 0.2.0? Update over the air; no reflash is needed for 0.3.0.** Open **Updates → Check and download updates**, then install the downloaded version after stopping playback. The 0.2.0 background checker runs about every six hours; the manual check finds a published 0.3.0 sooner. Updating retains your account, favourites and recording timers.
+1. Use a spare microSD card, preferably 16 GB or larger. Flashing erases the selected card. In Raspberry Pi Imager choose **Use custom**, select the candidate `.img.gz`, then write and verify. Skip OS customization.
+2. Insert the card into a Pi 5, connect HDMI0 (nearest USB-C) to the TV, a suitable cooled case and power supply. This image is Pi 5 only; Pi 4 and Android/CoreELEC ports need separate builds.
+3. Ethernet works with DHCP. For Wi-Fi select **Wi-Fi / network setup** on the first screen. In LibreELEC **Network**, enable Wireless Networks and set the regulatory domain to the actual country; in the Philippines choose PH. Under **Connections**, select the Wi-Fi name and connect with its password. Return to SofaTV once connected.
+4. Scan the setup QR code with a phone on the same trusted LAN and enter the provider's Xtream server, username and password. Remote-keyboard entry is also available. Pairing codes expire and are rate-limited. Guest-network isolation can prevent phone pairing.
+5. Connect a USB/SSD recording drive and choose an existing folder under **Settings → Recording storage and connection budget**. SofaTV does not format drives. The drive-identity marker prevents a missing drive from silently redirecting capture to the system partition.
+6. Enable HDMI-CEC on the TV if needed. Have a USB receiver remote or keyboard available for initial hardware testing.
 
-For a new Pi or a box still on 0.1.0:
+The generic public image/source/app ZIP contain no account credentials. A separately prepared personalized image may contain a pCloud token and must stay private: never upload or share it. Neither account file is encrypted against someone reading the card. No channels or IPTV subscription are supplied.
 
-1. Use a spare microSD card, preferably 16 GB or larger. Flashing replaces its contents.
-2. In Raspberry Pi Imager select Raspberry Pi 5, choose **Use custom**, and select `SofaTV-Pi5-0.3.0-preview.img.gz`. Select the microSD card and write/verify it. Skip OS customization if offered. The compressed file does not need manual extraction when supported by the imager.
-3. Insert it into the Pi 5. Connect a micro-HDMI-to-HDMI cable from HDMI0 (nearest the USB-C power connector) to the TV, and the official 27W supply. Use an appropriately cooled case. Ethernet is optional.
-4. Select that HDMI input. For wired networking, connect Ethernet and allow DHCP to supply an address. For wireless, choose the first-setup **Wi-Fi / Ethernet** button and follow the Wi-Fi steps below.
-5. Once the box is connected, scan its setup QR code on a phone connected to the same home LAN and enter the provider's server address, username and password. Remote keyboard entry is also available. A phone on isolated guest Wi-Fi may not be able to reach the box.
-6. Let channels load. The guide is optional provider data and may load later or be unavailable.
-7. Enable HDMI-CEC in the TV's menu if necessary. If the TV's remote does not supply usable keys, use a USB receiver remote or keyboard for first testing.
+## Guide, recording and sports
 
-A one-time reflash from 0.1.0 installs the signed update boot helper. Back up any settings you want to preserve first; flashing clears the selected card. The earlier image remains available locally.
+Open **Guide** for the channel/time grid. Choose a programme for Watch, Record or recording-rule actions. Use **Record Now** from playback controls, or the recording library's manual timer when the provider has not supplied the future event.
 
-For two TVs, use two independently configured boxes. Simultaneous viewing needs at least two provider connections. Leave boxes powered for an already-running interface when selecting the TV input. No automatic last-channel playback is enabled in this preview.
+Manual times use the box's local timezone, configured as **Asia/Manila**. Keep the clock accurate and synchronized. The service avoids starting timers with an obviously unset clock; that is not proof that a plausible but wrong timezone/time is correct. Keep the Pi powered and online and the selected drive attached. There is no recording performed by a remote cloud server, wake-from-power-off guarantee or recovery of video missed during a power/provider outage.
 
-## Wi-Fi setup
+Normal padding is two minutes before/fifteen after; the sports choice is five before/thirty after. You can extend a running recording. **Padding is not automatic sports-overrun detection.** Keyword rules can match a team or programme phrase, but a dedicated sports-discovery page and external live-event status are not included.
 
-Open **Wi-Fi / network setup** during first setup, or the corresponding network option in SofaTV Settings. The app opens LibreELEC’s existing network configuration; the OS handles scanning, saved Wi-Fi credentials and reconnection.
+Series/new-only decisions depend on provider metadata. New-only rules wait when usable episode identity/new-status data is absent; they must not silently guess that every airing is new. Weekly rules provide a guide-independent alternative. Guide schedule changes and duplicate handling can only be as reliable as their source metadata.
 
-1. In LibreELEC settings, open **Network → Wireless Networks** and switch **Active** on.
-2. Set **Wireless Regulatory Domain** to **Philippines (PH)**, or the country where the box is actually used.
-3. Open **Connections**, select your Wi-Fi network, choose **Connect**, and enter its password.
-4. Press Back to return to SofaTV. Its phone setup address/QR code appears once an address is available. Saved Wi-Fi reconnects on startup; Ethernet also works when plugged in.
+Set the provider connections **allocated to this box**, between one and four. Overlaps include padding. Conflicts offer information and an explicit preference over lower-priority future timers; active recordings are protected. Recording takes priority over independent live viewing when no connection remains. Buffered viewing and capture of the same channel share their incoming source when available. Two boxes and other devices still share the subscription's total: **a household connection coordinator is not implemented**.
 
-Changing networks is blocked while a recording is active or due within ten minutes. Use a strong, stable Wi-Fi signal for high-bitrate channels. Wi-Fi support does not eliminate provider congestion or radio interference; physical Pi Wi-Fi and 4K throughput have not yet been validated. The app does not create a setup hotspot or bypass captive portals.
+Capture uses stream copy, not video encoding. Interrupted streams produce partial results and may resume only the remaining event. TS parts rotate around 15 seconds or 64 MiB; HLS segments may be longer to respect keyframes. A recording appears as one item rather than requiring the user to manage part files. Local and cloud HLS playback use discontinuities between parts where appropriate.
 
-## Remote
+## Optional live pause / rewind
 
-| Control | Behaviour |
-| --- | --- |
-| Arrows / OK | Navigate and select a channel or category |
-| Back while watching | Return to the SofaTV browser while video continues |
-| Back while browsing with video playing | Return to full-screen playback |
-| Menu / context menu / long OK when mapped by remote | Toggle the selected channel as a favourite |
-| Info | Read the selected channel's upcoming programmes |
-| Guide | Open the per-channel guide view |
-| Channel up/down | Change channels within the current category/search/favourite list, where the remote sends supported keys |
-| Stop | Stop playback |
-| Keyboard fallback | Arrows, Enter, C for favourites, I for programme details, Page Up/Down while watching, X to stop, Home to return |
+Enable **Settings → Picture and playback → Timeshift** after selecting the recording drive. The default is Off. The change applies on the next tune.
 
-Remote keys vary by TV and receiver; HDMI-CEC mapping is not hardware-tested. The guide is a per-channel upcoming-programme view, not a time-grid EPG.
+Timeshift creates a local compressed-copy buffer, bounded by time and storage (defaults: 30 minutes / 2 GiB). It adds startup buffering and live delay; it is a tradeoff against the fastest direct channel tune. Pause/rewind can use only video already captured into the buffer. Go Live returns to the newest available video. Switching channels discards that channel's temporary buffer unless it is needed by recording. It is not provider catch-up and cannot recover earlier video that was never received.
 
-## Picture and audio
+The live-pause HLS target is roughly three seconds per segment; keyframes and source behaviour affect actual readiness and delay. Recording chunks use a separate approximately fifteen-second target. Native desktop testing has confirmed seekable replay, a reached rewind target, pause, Go Live without another provider connection, and shared watch/record capture with a peak of one provider connection. An injected buffer-source failure fell back to direct viewing and left the recording honestly partial. Physical Pi storage load, codec behaviour, long pause/seek and simultaneous capture still need qualification. No zero-buffering or universal tune-time claim is made.
 
-The default output is fixed **1080p60**, including downscaling higher-resolution video, to prioritize uncomplicated channel changes. A 4K television supports displaying HD content. In SofaTV Settings, **Picture: faster HD or 4K output** selects the TV's preferred output mode for 4K testing. This mode depends on the TV's HDMI capabilities/EDID and may briefly blank while changing. The TV's preferred mode is not guaranteed to be 4K on every connection; confirm in Display settings. Automatic per-channel refresh-rate switching is off. For mainly 50 fps content, choose a suitable 50 Hz display mode in system settings to avoid cadence judder.
+## Library, storage and cleanup
 
-Audio passthrough is off, with a stereo configuration for direct TV connection. HDMI audio selection and lip sync still need hardware testing. Pi 5 provides hardware HEVC decoding; H.264 and other common codecs rely on software decoding. No promise is made for demanding 4K H.264, VP9, AV1, Dolby Vision, or every interlaced stream.
+The recording library separates active/future/finished/failed/cloud content, saves local resume state, marks sufficiently completed playback as watched and supports keep-forever. Chase playback can start from closed segments while capture continues; the first usable segment may take time to arrive. An interrupted recording remains visibly partial.
 
-## Data, storage and recovery
+Capacity is estimated from bitrate, padding and pending timers; it cannot guarantee future provider bitrates. Reserve at least 512 MiB plus the expected event/buffer size. Prefer exFAT, NTFS or ext4. Bounded recording parts reduce FAT32 single-file problems, but filesystem/drive behaviour still needs testing.
 
-Account data stays on the box under `/storage/.kodi/userdata/addon_data/script.sofatv/provider.json` with restricted file permissions. It is not encrypted against someone who can physically read the card. Phone setup uses HTTP on port 8765 and should be used on the trusted home LAN. Provider URLs may also use HTTP if that is what the provider supplies. No SofaTV cloud account is required; pCloud is an optional recording destination with its own account authorization. Changing provider/account replaces the previous catalogue, guide, and favourites. A successful catalogue refresh updates the cache automatically every six hours.
+Deleting a local copy keeps the cloud copy; cloud deletion is an explicit separate action and keeps local video. Keep-forever and active recordings are protected. **Remove old watched local copies · verified cloud only** is an explicit age-based cleanup operation. It checks verification and keep/watched state. No cleanup is enabled by default; an upload alone does not silently remove local video.
 
-The image uses a fixed **2 GiB STORAGE filesystem** and a 512 MiB boot partition. It deliberately omits LibreELEC's first-boot resize marker: the upstream resize workflow would recreate the filesystem and erase the preinstalled app. The remainder of a larger card is unused. Live-TV metadata fits in this allocation. Recordings must use a separately selected USB drive folder; this small system partition is not recording storage. Do not manually add `.please_resize_me` to this image.
+## pCloud
 
-Detailed Kodi logging is disabled because URLs can contain subscription credentials. No credentials, real channels, or demo provider settings are in the release image. If setup cannot obtain an IP address, check Ethernet/DHCP or open Wi-Fi / network setup to connect the wireless network. If the phone is isolated on guest Wi-Fi, use the main home Wi-Fi or the remote-entry fallback. Open Settings to renew the setup code or change the stream format. If the app does not open, Home has an **Open SofaTV** recovery button and **System settings**. Reflashing restores a clean setup and erases this card's saved account/favourites.
+Record on USB first, then upload when idle. Connect pCloud through **Settings → pCloud connection** / the recording library's pCloud controls. A generic installation can be linked from a computer using:
 
-## Preview limits
+```sh
+python3 tools/link_pcloud.py --credentials /private/pcloud-link.json
+```
 
-Live TV and one-off recordings. Movies/series catalogues, catch-up, recurring/series recording rules, remote scheduling from outside the home, programme reminders, multi-box coordination, numeric channel entry and a full grid guide are not implemented. This image is for Pi 5 only; Pi 4 and Android/CoreELEC ports need their own builds. Internet/provider congestion can still cause buffering. No Pi performance or cold-boot timing benchmark has been claimed.
+The private JSON supplies the authorized host/token/token type. The localhost helper asks for the Pi's LAN address and temporary TV code; it never renders the token into the page. US and EU API hosts are supported. Personal provisioning files belong outside the repository and release assets.
 
-## Schedule a future recording
+Uploads use `nopartial`, deterministic folders/names and a persisted per-file queue. Each completed part is a checkpoint: an interrupted part retries from its beginning, not a claimed byte-offset resume. Uploaded content is checksum-verified (US SHA1; EU SHA256) before it can qualify for verified cleanup. Older 0.3 uploaded rows are unverified until checked against retained local files.
 
-1. Connect a USB drive with enough free space. Prefer exFAT, NTFS or ext4; FAT32 has a 4 GB per-file limit. SofaTV does not format drives. At 10 Mb/s, allow roughly 4.5 GB per hour plus padding; actual provider bitrates vary.
-2. Highlight the channel, open **Recordings → Recording folder**, and select an existing folder on that USB drive, normally under `/var/media/`. The folder gets a small hidden identity marker so a missing drive cannot silently redirect recording into the system partition.
-3. Set **Provider connection limit** to the connections allocated to this box (1–4). With one connection, recording takes priority and live playback stops. Watching another live channel while recording needs two connections. For two boxes, budget the subscription's total across both boxes and other devices; boxes do not coordinate quotas.
-4. Open **Recordings → Schedule selected channel from guide**. Choose the event, then padding. The Sports option starts five minutes early and ends thirty minutes late. It does not track overruns automatically.
-5. If the provider has not published that event in its guide, choose **Schedule selected channel manually**, enter a title and the start/end using `YYYY-MM-DD HH:MM`. Times use the box's local timezone, configured as **Asia/Manila**. The software accepts guide data within a 14-day horizon, but cannot create missing provider entries. Manual timers can be entered up to a year ahead, with a maximum 48-hour event duration.
-6. Leave the box powered, online, with the drive connected. The TV may be off if its power behaviour leaves the Pi running. Confirm the box clock is correct. Timers persist across restarts; restarting during an event can resume only its remaining portion. The Pi records locally; pCloud upload happens afterward. There is no wake-from-power-off or recording performed by a remote cloud server.
-7. Open a finished or partial entry in **Recordings** to play it. Interrupted streams can produce several `.ts` parts, played in sequence. Cancelling keeps existing files. Delete unwanted files from the USB drive using a computer; there is no delete/retention UI yet.
+A recording manifest publishes only after its parts verify. Other boxes on the same account discover those manifests into a local cache; an independent second profile has discovered a two-part shared recording in the real-account synthetic check. Cloud views remain browsable while offline, although uncached playback/download requires a working connection. The loopback HLS proxy obtains fresh expiring pCloud links for each segment/read/seek and does not put account tokens or remote signed links into Kodi playlist paths. Verified downloads retain the remote copy.
 
-TS recording copies the original transport stream. HLS recording uses the included official LibreELEC FFmpeg Tools with `-c copy`, preserving compressed video/audio without encoding. Encrypted/DRM streams and all provider formats are not guaranteed. Provider/network interruptions can still cause gaps or failed recordings. Timers reject recording overlaps beyond this box's configured connection budget, including padding. The recorder stops when free drive space falls below 512 MiB, so plan capacity in advance. A detached drive causes a visible failed/partial result; reconnect it and schedule again rather than expecting an automatic retry after a drive failure.
+This is **shared recording inventory**, not full two-TV synchronization: favourites, watch/resume state and recording ownership are not synchronized across boxes. Legacy 0.3 cloud folders without a verified manifest are not automatically assumed to be verified 1.0 library entries. Cloud upload is not remote/offline recording and does not remove the local-drive requirement.
 
-## Save recordings to pCloud
+## Settings, backup and recovery
 
-Recording always starts on the selected **local USB drive**, even when pCloud is enabled. This keeps a slow or interrupted Internet upload from stopping live capture. Keep enough local space for the full event and its padding.
+The optional 4–8 digit **Settings PIN** guards entry to SofaTV settings. It is not a per-channel/adult-content parental-control system. Larger text, high-contrast focus and optional startup on the last channel are in **Accessibility and startup**.
 
-1. Open **Recordings → pCloud uploads: Connected/Not linked → Link/relink with computer**. Run `python3 tools/link_pcloud.py --credentials /private/pcloud-link.json` on the computer and the pairing information shown on the TV. The credential file stays on your computer; do not attach it to a public release. Use the account’s correct API region: **US** (`api.pcloud.com`) or **EU** (`eapi.pcloud.com`). A token for one region is not interchangeable with the other.
-2. Choose **Enable** if uploads are paused. **Pause**, **Retry** and **Disconnect** are available in the same pCloud menu. Recorded files are queued after capture stops, including partial recordings with saved video. The destination is **SofaTV Recordings**, with a separate identifiable folder for each recording and its `.ts` parts/programme information.
-3. Leave the Pi powered, online and the USB drive attached. Uploads run when playback and recordings leave the box idle; they pause when the TV becomes busy. Cloud status/retry controls are available in the app.
-4. If Wi-Fi or pCloud is unavailable, the local files stay in place and the persistent queue retries later with a delay. An interrupted file upload may start that part again; this is not byte-range resumable upload. Deterministic remote names avoid creating a new duplicate name on every retry.
-5. Confirm the uploaded recording in pCloud before removing any local copy. SofaTV **never automatically deletes local recordings**, including after a successful upload. Removing the drive or deleting files before upload finishes prevents those files from being uploaded.
+**Backup and recovery** exports preferences, channel organization, favourites, recurring rules and available library metadata in a restricted settings ZIP. Logins, raw recording files and a full one-off timer/device image are not included. Restore validates the account and archive before applying supported settings and requires an idle box. A restricted local recovery journal restores the prior database rows and exact preference files after an interrupted restore, before the playback/cloud services start. Malformed or wrong-account journals stop startup for recovery; they are retained. Physical power-loss behaviour still needs testing. Back up video and credentials separately if needed.
 
-pCloud authorization is stored only in local restricted-permission userdata (`pcloud.json`), separate from the IPTV account. Uploads use HTTPS to the chosen pCloud API host. The public Pi image, app update ZIP and source archive do not include account credentials or access tokens. As with the IPTV account, local permissions do not encrypt a token against someone who can read the card. Use the pairing/link flow only on a trusted LAN and reconnect pCloud if its authorization is revoked.
+Diagnostics deliberately omit provider URLs, usernames, tokens, raw logs and LAN addresses. Detailed Kodi logs remain disabled in the image because playback URLs can contain subscription details. Advanced OS display/audio/remote controls remain accessible for troubleshooting; the first-run network configuration still uses LibreELEC's native controls.
 
-pCloud copies are ordinary files in the account. They do not make SofaTV able to record while the Pi is powered off, recover missing video, or stream a recording directly into pCloud without local storage. Cloud-only playback/library browsing and automatic local retention policies are outside this preview.
+The default output is fixed 1080p60. **Use TV preferred resolution / 4K** selects the TV's advertised preferred mode for testing; confirm the actual mode in Advanced display settings. Refresh-rate/audio and codec qualification remain outstanding. Pi 5 advertises hardware HEVC decoding; this does not certify all 4K codecs, HDR modes, interlacing or simultaneous streams.
 
-## Updates over the Internet
+## Updates and candidate policy
 
-The configured public feed is **[knightblaster/sofatv-updates](https://github.com/knightblaster/sofatv-updates/releases)**. No GitHub token is stored on the box. This image contains a public Ed25519 verification key; the private signing key stays with the maintainer. Merely changing the repository cannot authorize someone else's signing key.
+- Stable is the default channel and uses GitHub Latest. This candidate is a **prerelease**, so it does not replace 0.3.0 on that feed.
+- Beta is opt-in on this new app and inspects a bounded set of published releases, including candidates, selecting only a compatible, signed, newer numeric app version. Drafts and unsigned/wrong-repository assets cannot authorize an install.
+- The box checks at startup and about every 15 minutes with jitter/backoff; a manual check is available. This is polling, not an instant push. Offline/powered-off boxes wait.
+- Installation is manual by default. Optional idle installation also observes its local-time maintenance window, playback/uploads, active or imminent recordings and rollback guards. Manual install still obeys the playback/recording safety gates.
+- Changing channels clears the old staged install selection, so opting out of Beta cannot leave a previously downloaded beta queued for automatic installation.
+- The signed package replaces only the two SofaTV add-ons. Accounts, recordings and trusted helper/key remain outside it. Failed startup can restore the prior app. App rollback is not a whole-disk/power-loss guarantee.
+- OS/kernel/firmware, FFmpeg tools and the stable boot helper need **separate maintenance and validation**. This is not full-system OTA.
 
-- The box checks at startup and then about every **15 minutes**, with up to one minute of jitter. Failed checks retry with bounded backoff. Checks/downloads are deferred near recordings. **Updates → Check and download updates** starts a manual check.
-- Publishing a newer signed **Latest GitHub release** makes it available to connected boxes. This is outbound polling, **not true push**: no inbound port, always-connected broker or remote shell is required. A box that is offline discovers the release after it reconnects; publishing alone cannot update a powered-off box.
-- A downloaded version produces an in-app notice, once for that version, directing you to Updates. The same verified staged ZIP is reused on later polls instead of downloading it repeatedly.
-- Installation is **manual by default**. Choose **Install downloaded update** after stopping playback. Installation is refused during recording or when a recording is due within ten minutes. The app restarts; your account, favourites, timers, pCloud settings and USB recordings are retained.
-- **Automatic installation is opt-in.** Set **Updates → Install automatically when idle: On/Off** to On to enable it (the default is Off). Once enabled, a downloaded newer version installs only when the current safety checks permit an app restart. It must not interrupt active playback or active/imminent recording. Leave it off if you want to choose every restart yourself.
-- The boot helper verifies the staged signature/checksum again, saves the previous app, and activates the two SofaTV add-ons. If the updated interface/service fails its startup health check, the supervisor restarts it and the helper restores the previous version. **Restore previous app version** also provides manual rollback after a successful update.
-- This updater covers the **SofaTV app and shell**. LibreELEC, kernel, firmware, the stable helper and FFmpeg dependency are outside its scope. OS/bootstrap upgrades need a separately validated image or maintenance procedure. Automatic LibreELEC system updates remain disabled.
-- **0.2.0 → 0.3.0 works over the air**, using the existing helper and trust key. Until 0.3.0 is installed, that box keeps its older six-hour poll interval; use a manual check to get the release sooner. **0.1.0 needs a one-time reflash**, because it lacks this boot helper.
+The v0.2 numeric signed-version/bootstrap format is retained. This user-facing **SofaTV 1.0 RC1** uses app/manifest version `0.99.1`, tag `v1.0.0-rc.1` and package `SofaTV-app-0.99.1-rpi5-aarch64.zip`. A later RC uses a higher numeric version such as `0.99.2`; qualified stable uses `1.0.0`. Each is a strictly newer version for the existing updater. Never change code under an already installed numeric version; see [MAINTAINING.md](MAINTAINING.md).
 
-See [MAINTAINING.md](MAINTAINING.md) for preparing and signing the next release. Keep the signing key backed up privately; losing it prevents these images trusting new app releases.
+Existing 0.2/0.3 clients have no Beta selector and do not discover this prerelease through Latest. Use the candidate image for first testing, or a separately validated signed migration procedure. A 0.1 image additionally lacks the signed helper and needs a one-time flash. Do not promise that simply publishing a prerelease signals old stable clients to install it.
 
-## Rebuild
+## Rebuild and source
 
-On Linux with Python 3.9+, OpenSSL, `mkfs.ext4` and `e2fsck`, download the exact official base image from https://releases.libreelec.tv/LibreELEC-RPi5.aarch64-12.2.1.img.gz. The builder verifies its pinned SHA256 before using it. If using the Git checkout, first run `python3 tools/fetch_ffmpeg.py` to restore the pinned official recording dependency. The source ZIP includes it. Run:
+On Linux with Python 3.9+, OpenSSL and e2fsprogs, restore the pinned dependency in a Git checkout with `python3 tools/fetch_ffmpeg.py`, then build from the exact official LibreELEC base:
 
 ```sh
 nice -n 10 ionice -c 3 python3 tools/build_image.py \
   --base /path/to/LibreELEC-RPi5.aarch64-12.2.1.img.gz \
-  --output /path/to/SofaTV-Pi5-0.3.0-preview.img.gz \
+  --output /path/to/SofaTV-Pi5-1.0.0-rc.1.img.gz \
   --work /path/to/build-work
 ```
 
-The builder is rootless and accepts regular files only. It never opens a block device or flashes a card. It copies the boot partition unchanged, builds the configured ext4 storage, checks that filesystem, assembles the MBR image, compresses it, and writes a checksum/manifest. A normal rebuild needs no Pillow; it uses the included XML and textures. To regenerate original UI textures/XML, install Pillow in a separate development environment and run `python3 tools/make_ui.py` before rebuilding.
+The rootless builder opens regular files only, retains the official boot partition and creates a fixed 2 GiB STORAGE filesystem. The remainder of a larger card is unused; recordings/timeshift belong on USB. Do not add LibreELEC's destructive first-boot resize marker. Never point the builder at a block device.
 
-Run `python3 -m unittest discover -s tests -v` for the backend tests. HTTP integration tests need permission to bind a temporary loopback socket. See `VALIDATION.md` for the exact checks completed. The full base-system source and component licenses are linked in `THIRD-PARTY-NOTICES.md`.
+Tests: `nice -n 10 ionice -c 3 python3 -m unittest discover -s tests -v`. HTTP integration tests need local socket permission. Original source, modified Estuary attribution and dependency/source links are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). No Pi-specific performance claim follows from host tests.
+
+## Deliberate gaps
+
+No VOD movies/series catalogue, provider catch-up, multiview/PiP, automatic commercial skipping, automatic sports-overrun detection, authenticated away-from-home access, casting/voice integrations or non-Pi-5 port is supplied. Fully synchronized favourites/resume state and household stream coordination also remain outside this candidate. See the feature matrix before treating it as complete parity with mature TV/DVR products.

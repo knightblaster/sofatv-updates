@@ -13,7 +13,7 @@ import stat
 import subprocess
 import tempfile
 import time
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, unquote
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 import zipfile
@@ -118,6 +118,22 @@ def unpack(package, destination, expected_version):
         archive.extractall(destination)
 
 
+def repository_asset(repository, address, name=None):
+    """Pin every API-discovered asset/package to a canonical release path."""
+    try:
+        parsed=urlsplit(address)
+        parts=unquote(parsed.path).split('/')
+        owner,repo=repository.split('/')
+        if (parsed.scheme!='https' or parsed.hostname!='github.com' or parsed.port not in (None,443)
+            or parsed.username or parsed.password or parsed.query or parsed.fragment or any(p in ('.','..') for p in parts)
+            or len(parts)<7 or parts[1].lower()!=owner.lower() or parts[2].lower()!=repo.lower()
+            or parts[3:5]!=['releases','download'] or not parts[5]
+            or (name is not None and (parts[-1]!=name or len(parts)!=7))):
+            raise ValueError()
+        return True
+    except (ValueError,TypeError,AttributeError):return False
+
+
 class Updates:
     def __init__(self, helper_root, storage=None, opener=urlopen):
         self.root=Path(helper_root)
@@ -127,12 +143,33 @@ class Updates:
         self.opener=opener
 
     def repo(self):
-        return read_json(self.root/'update-source.json',{}).get('repository','')
+        value=read_json(self.root/'update-source.json',{})
+        repo=value.get('repository','') if isinstance(value,dict) else ''
+        return repo if isinstance(repo,str) else ''
+
+    def channel(self):
+        value=read_json(self.root/'update-source.json',{})
+        return 'beta' if isinstance(value,dict) and value.get('channel')=='beta' else 'stable'
+
+    def set_channel(self, channel):
+        if channel not in ('stable','beta'):
+            raise UpdateError('Choose the Stable or Beta update channel.')
+        changed=channel!=self.channel()
+        atomic(self.root/'update-source.json',{'repository':self.repo(),'channel':channel})
+        if changed:self._invalidate_selection()
 
     def set_repo(self, repo):
         if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}',repo):
             raise UpdateError('Use a GitHub repository in owner/repository format.')
-        atomic(self.root/'update-source.json',{'repository':repo})
+        changed=repo!=self.repo()
+        atomic(self.root/'update-source.json',{'repository':repo,'channel':self.channel()})
+        if changed:self._invalidate_selection()
+
+    def _invalidate_selection(self):
+        # Opting out of beta must also cancel a previously downloaded beta install.
+        # Archive bytes remain a harmless cache; the next signed channel check stages it again.
+        (self.data/'staged.json').unlink(missing_ok=True)
+        (self.data/'install-request.json').unlink(missing_ok=True)
 
     def fetch(self, address, limit):
         if urlsplit(address).scheme!='https':
@@ -152,16 +189,19 @@ class Updates:
 
     def check_and_stage(self, current):
         repo=self.repo()
-        if not repo:
-            raise UpdateError('Choose the GitHub update repository in Updates first.')
-        base='https://github.com/'+repo+'/releases/latest/download/'
-        raw=self.fetch(base+'sofatv-update.json',65536)
-        signature=self.fetch(base+'sofatv-update.sig',64)
-        meta=verify_manifest(raw,signature,self.key)
-        if version(meta['version'])<=version(current):
-            return None
-        if not meta['url'].startswith('https://github.com/'+repo+'/releases/download/'):
-            raise UpdateError('The package belongs to a different update repository.')
+        if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}',repo):
+            raise UpdateError('Choose a valid GitHub update repository in Updates first.')
+        if self.channel()=='beta':
+            raw,signature,meta=self._beta_release(repo,current)
+            if meta is None:return None
+        else:
+            base='https://github.com/'+repo+'/releases/latest/download/'
+            raw=self.fetch(base+'sofatv-update.json',65536)
+            signature=self.fetch(base+'sofatv-update.sig',64)
+            meta=verify_manifest(raw,signature,self.key)
+            if not repository_asset(repo,meta['url']):
+                raise UpdateError('The package belongs to a different update repository.')
+            if version(meta['version'])<=version(current):return None
         # Polling must not fetch the same multi-megabyte ZIP every time. Trust
         # the freshly fetched signed manifest, then check the local bytes. The
         # unchanged v0.2 boot helper still re-verifies these files on activation.
@@ -179,6 +219,46 @@ class Updates:
                 return meta
         blob=self.fetch(meta['url'],int(meta['bytes']))
         return self.stage(raw,signature,blob,current)
+
+    def _beta_release(self, repo, current):
+        """Inspect a bounded public release listing; trust only signed manifests.
+
+        Tags may name release candidates, but the bootstrap's signed app version
+        deliberately remains three numeric components for v0.2 compatibility.
+        """
+        try:
+            rows=json.loads(self.fetch('https://api.github.com/repos/'+repo+'/releases?per_page=20',2*1024*1024))
+            if not isinstance(rows,list) or len(rows)>20:raise ValueError()
+        except (ValueError,TypeError):
+            raise UpdateError('GitHub returned an invalid beta release listing.') from None
+        best=None;invalid=False;valid=False;published=False
+        for release in rows:
+            if not isinstance(release,dict) or release.get('draft') is not False:continue
+            published=True
+            assets=release.get('assets',[])
+            if not isinstance(assets,list) or len(assets)>100:continue
+            found={}
+            for asset in assets:
+                if not isinstance(asset,dict) or asset.get('state','uploaded')!='uploaded':continue
+                name=asset.get('name');url=asset.get('browser_download_url')
+                if name in ('sofatv-update.json','sofatv-update.sig'):
+                    if name in found or not repository_asset(repo,url,name):
+                        invalid=True;found={};break
+                    found[name]=url
+            if len(found)!=2:continue
+            try:
+                raw=self.fetch(found['sofatv-update.json'],65536)
+                signature=self.fetch(found['sofatv-update.sig'],64)
+                meta=verify_manifest(raw,signature,self.key)
+                if not repository_asset(repo,meta['url']):raise UpdateError('The beta package belongs to a different repository.')
+                valid=True
+                if version(meta['version'])<=version(current):continue
+                if best is None or version(meta['version'])>version(best[2]['version']):best=(raw,signature,meta)
+            except UpdateError:invalid=True
+        if best:return best
+        if invalid:raise UpdateError('A beta release could not be verified. No installed files were changed.')
+        if not valid and published:raise UpdateError('No compatible signed app release is available on the Beta channel.')
+        return None,None,None
 
     def stage(self, raw, signature, blob, current):
         meta=verify_manifest(raw,signature,self.key)
