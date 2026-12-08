@@ -20,6 +20,16 @@ The native binding counter also found a smaller ownership cost: twenty thousand 
 
 A final native Home test exposed an independent lifetime defect: activating Home could hide Guide while its Python modal loop remained active. Both an immediate fresh Controls request and a later request after an eight-second timeout failed. The preserved stacks still showed `show_guide` waiting inside `doModal`. The replacement must close owned child windows and complete their unwind before publishing Home readiness; visual Home visibility alone is insufficient acceptance evidence.
 
+## Measurement-helper allocations
+
+The first completed fixed-policy run failed: RSS and private-dirty late slopes were 0.110841 MiB/min against the predeclared 0.100 limit. All 120 measured cycles passed, with stable descriptors, threads, child processes and interpreter counts. That failure remains preserved; it has not been reclassified as a pass.
+
+Replacing the test observer's per-request threads with four persistent workers did not remove the drift. An idle control then exposed growth without navigation or playback. The observer created two unique response filename components per inspection request. [`pathlib` interns parsed path components](https://github.com/python/cpython/blob/v3.12.3/Lib/pathlib.py), and those strings are immortal in the tested CPython 3.12.3 runtime. The response names therefore accumulated inside the measured process.
+
+Independent fresh-process controls processed the same 20,000 JSON requests with the original dispatcher and response payloads. Changing only the two response filename joins to plain `os.path` strings removed about 40,000 retained allocation blocks and 5.3–5.5 MiB of private memory on CPython 3.12.3, including a subinterpreter control. CPython 3.11.18 showed no comparable filename growth. These are instrumentation experiments, not physical Pi measurements. Request parsing, symlink/size guards, atomic mode-0600 responses, concurrency, sampling rate and product actions remain unchanged.
+
+The corrected helper has four regression tests. The full 425-test host suite passes without skips. The corrected observer completed the original fixed gate: 87.10 minutes, 120 whole measured cycles, zero functional failures or restarts. Quiescent RSS medians were 302.090 to 309.246 MiB. Late-window slopes were RSS 0.059774, PSS 0.059333 and private dirty 0.059341 MiB/min, each within the unchanged 0.100 limit. The original failed data remains failed. A corrected attempt stopped during a test-host reboot and remains incomplete; the qualified data comes from a separate fresh process and profile, with no resumed or combined samples. This qualifies only the declared desktop workload, not physical Pi/TV/provider behavior or seven-day operation. Neither the optional persistent-screen candidate nor the pooled-observer experiment is part of the delivered app.
+
 ## Validation
 
 The retained vendor allocator profile and sustained-workload results are recorded in the accompanying memory validation artifacts. Short attribution tests and a long acceptance run serve different purposes. A five-minute functional smoke is insufficient evidence of memory stability.

@@ -176,10 +176,12 @@ def execute(value,release_slot=True):
         else:raise ValueError()
     except Exception as exc:error=type(exc).__name__
     try:
-        temporary=responses/('.'+ident+'.tmp')
+        # Keep random response names out of pathlib's interned path components.
+        # The tested CPython 3.12 runtime makes those strings immortal.
+        temporary=os.path.join(os.fspath(responses),'.'+ident+'.tmp')
         fd=os.open(temporary,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
         with os.fdopen(fd,'w') as output:json.dump({'id':ident,'result':result,'error':error},output)
-        os.replace(temporary,responses/(ident+'.json'))
+        os.replace(temporary,os.path.join(os.fspath(responses),ident+'.json'))
     finally:
         if release_slot:slots.release()
 
