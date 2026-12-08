@@ -9,13 +9,18 @@ import threading
 import types
 import unittest
 from unittest.mock import Mock
+import sys
 
 ROOT=Path(__file__).resolve().parents[1]
-TREE=ast.parse((ROOT/'addons/script.sofatv/default.py').read_text())
+sys.path.insert(0,str(ROOT/'addons/script.sofatv'))
+from resources.lib.ui_window import MODALS,home_action
+TREE=ast.parse((ROOT/'addons/script.sofatv/resources/lib/television.py').read_text())
 
 
 def load(names,namespace=None,methods=False):
     namespace=dict(namespace or {})
+    namespace.setdefault('MODALS',MODALS)
+    namespace.setdefault('home_action',home_action)
     nodes=next(n for n in TREE.body if isinstance(n,ast.ClassDef) and n.name=='Television').body if methods else TREE.body
     selected=[n for n in nodes if isinstance(n,(ast.FunctionDef,ast.ClassDef)) and n.name in names]
     exec(compile(ast.fix_missing_locations(ast.Module(body=selected,type_ignores=[])),'<production Home lifecycle>','exec'),namespace)
@@ -44,13 +49,13 @@ class HomeFontTests(unittest.TestCase):
         node=next(n for n in TREE.body if isinstance(n,ast.ClassDef) and n.name=='Television')
         close=next(n for n in node.body if isinstance(n,ast.FunctionDef) and n.name=='close')
         cls=ast.ClassDef(name='Television',bases=[ast.Name(id='NativeWindow',ctx=ast.Load())],keywords=[],body=[close],decorator_list=[])
-        namespace={'NativeWindow':NativeWindow}
+        namespace={'NativeWindow':NativeWindow,'MODALS':MODALS}
         exec(compile(ast.fix_missing_locations(ast.Module(body=[cls],type_ignores=[])),'<production close>','exec'),namespace)
         window=namespace['Television']();window._lifecycle=threading.RLock();window._closing=False;window.ready=True
         window.assert_retired=lambda:self.assertFalse(window.ready)
         window.home=types.SimpleNamespace(clearProperty=lambda key:events.append(key))
         window.close();window.close()
-        self.assertEqual(events,['sofatv.window','sofatv.ui.ready','native-close'])
+        self.assertEqual(events,['sofatv.window','sofatv.ui.ready','sofatv.ui.generation','native-close'])
 
     def test_retired_callbacks_and_populate_do_not_touch_gui(self):
         methods=load({'onClick','onAction','onFocus','dispatch_click','update_details','populate_groups','populate_channels'},methods=True)
@@ -91,7 +96,7 @@ class HomeFontTests(unittest.TestCase):
             events.append(('font',params['value']));return True
         namespace={'Television':Window,'HomeRefresh':Refresh,'ROOT':ROOT,'rpc':native,
             'xbmc':types.SimpleNamespace(sleep=lambda ms:None),'xbmcgui':types.SimpleNamespace(Dialog=Mock())}
-        load({'show_television'},namespace)['show_television'](object())
+        load({'show_television'},namespace)['show_television'](types.SimpleNamespace(clearProperty=lambda key:None))
         self.assertEqual(events,[('create',None),('modal',0),('destroy',0),('font','SofaLarge'),('create',{'settings_position':7}),('modal',1),('destroy',1)])
 
 

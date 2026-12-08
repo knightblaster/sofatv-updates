@@ -1,4 +1,4 @@
-# SofaTV 1.5 RC1 scope and acceptance
+# SofaTV 1.5 RC2 scope and acceptance
 
 The 1.0 RC1 functions remain available. This table tracks the additional UI/QA work authorized for 1.5. Code in a candidate is not physical qualification; exact current evidence is recorded in VALIDATION.md and release JSON assets.
 
@@ -16,7 +16,7 @@ The 1.0 RC1 functions remain available. This table tracks the additional UI/QA w
 
 ## Release status
 
-Use **v1.5.0-rc.1** with numeric app **1.4.91** as a prerelease. Keep stable Latest on 0.3.0. Higher candidates can use 1.4.92; stable 1.5.0 sorts above every such candidate. No unresolved critical/major issue in a supported configuration may be hidden by changing the version label. Physical gates and the seven-day run remain open until actual evidence exists.
+Use **v1.5.0-rc.2** with numeric app **1.4.92** as a prerelease. Keep stable Latest on 0.3.0. Higher candidates can use 1.4.93; stable 1.5.0 sorts above every such candidate. No unresolved critical/major issue in a supported configuration may be hidden by changing the version label. Physical gates and the seven-day run remain open until actual evidence exists.
 
 ## Deliberate limits
 
@@ -24,4 +24,4 @@ Live replay is a bounded frozen window; EOF/pressure may return to live. Sports 
 
 Legacy/imported recordings can have seeking limits. A single long TS part can reset to its beginning after an apparent seek, and older HLS recordings that reset timestamps in every part can reach EOF when resuming or seeking. Keep those recordings and test from the beginning before relying on resume. This candidate preserves their video; new HLS capture uses continuous timestamps and normal approximately 15-second parts, with native evidence recorded separately.
 
-The final five-minute desktop smoke completed 22 cycles with no functional failures or restarts. Passive RSS grew from about 294 MiB to 710 MiB; the cause is unattributed. No retained catalogue DB descriptors or significant memory/I/O pressure were found. This is an open long-run memory finding, not a leak-free or Raspberry Pi qualification claim. TCP sampling observed at most one Kodi-owned and one server ESTABLISHED socket, with closing sockets explaining the raw provider-handler counter peak of three; sub-sample overlap is not ruled out.
+RC2 corrects the test startup configuration, preserves the official ARM allocator profile, adds persistent remote/screen delivery, prompt modal reference release and a fixed, sustained memory regression gate. Exact measured scope and physical limits are recorded in MEMORY.md and VALIDATION.md.

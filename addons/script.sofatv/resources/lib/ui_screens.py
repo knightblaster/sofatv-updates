@@ -21,10 +21,32 @@ from .experience import Experience
 from .cloud import Cloud, CloudError
 from .cloud_library import CloudLibrary
 from .ui_dialogs import select,confirm
+from .ui_window import ControlCache,MODALS,home_action
 from .tv_inputs import pick_datetime,pick_time,pick_days,pick_duration
 from .ui_models import guide_start, guide_rows, cell_geometry, nearest_cell, GRID_ROWS, GRID_CELLS, GRID_SPAN, recording_subtitle, playback_request, local_art, ActionGate, playback_view, recording_badge, recording_progress, group_cached_recordings
 
 ROOT=Path(xbmcvfs.translatePath(xbmcaddon.Addon().getAddonInfo('path')))
+
+
+class _ScreenRefresh(xbmc.Monitor):
+    """A detachable observer; its type never closes over a native window."""
+    def __init__(self,window,notification='Other.SofaTV.Refresh',preserve_focus=False):
+        super().__init__();self.window=window;self.notification=notification;self.preserve_focus=preserve_focus
+    def onNotification(self,sender,method,data):
+        window=self.window
+        if method!=self.notification or window is None or not window.ready:return
+        if self.notification=='Other.SofaTV.Playback':
+            try:window.populate()
+            except (RuntimeError,ValueError,TypeError):pass
+        elif hasattr(window,'window_id') and xbmcgui.getCurrentWindowId()==window.window_id:
+            if self.preserve_focus:window.populate(preserve_focus=True)
+            else:window.populate()
+
+
+class _ScheduleContext:
+    """Only scheduling data, with no reference back to the Library window."""
+    def __init__(self,store,channel):self.store=store;self.channel=channel
+    def selected(self):return self.channel
 
 
 def stamp(value):
@@ -116,10 +138,12 @@ def add_rule(store,channel,programme=None,kind='series'):
         error(str(exc) if isinstance(exc,RecordingError) else 'The recording rule could not be saved.')
 
 
-class ProgrammeDetails(xbmcgui.WindowXMLDialog):
+class ProgrammeDetails(ControlCache,xbmcgui.WindowXMLDialog):
     def __init__(self,*args,store,channel,programme=None,**kwargs):
         super().__init__(*args,**kwargs);self.store=store;self.channel=channel;self.programme=programme;self.gate=ActionGate(.15)
     def onInit(self):
+        self.clearControlCache()
+        self.ready=True;self.window_id=xbmcgui.getCurrentWindowDialogId()
         p=self.programme or {}
         self.getControl(501).setLabel(p.get('title',self.channel['name']))
         self.getControl(502).setLabel(self.channel['name']+(' · '+stamp(p['start'])+' – '+time.strftime('%H:%M',time.localtime(p['stop'])) if p else ' · Live television'))
@@ -134,7 +158,9 @@ class ProgrammeDetails(xbmcgui.WindowXMLDialog):
         available=not p or p['stop']>time.time()
         self.getControl(511).setEnabled(available);self.getControl(512).setEnabled(bool(p and available))
         self.setFocusId(510)
+    @home_action
     def onClick(self,ident):
+        if not getattr(self,'ready',False):return
         if getattr(self,'_populating',False) or not self.gate.accept(ident):return
         self.gate.busy=True
         try:self.dispatch_click(ident)
@@ -152,22 +178,33 @@ class ProgrammeDetails(xbmcgui.WindowXMLDialog):
         elif ident==513:
             if add_rule(self.store,self.channel,self.programme,'keyword'):self.close()
         elif ident==514:self.close()
+    @home_action
     def onAction(self,action):
+        if not getattr(self,'ready',False):return
         if action.getId() in (10,92):self.close()
+    def close(self):
+        if getattr(self,'_closing',False):return
+        self._closing=True;self.ready=False;super().close()
 
 
 def show_programme(store,channel,programme=None):
     window=ProgrammeDetails('SofaTVDetails.xml',str(ROOT),'Default','1080i',store=store,channel=channel,programme=programme)
-    window.doModal();del window
+    token=MODALS.enter(window)
+    try:window.doModal()
+    finally:
+        window.ready=False
+        del window
+        MODALS.leave(token)
 
 
-class GuideWindow(xbmcgui.WindowXML):
+class GuideWindow(ControlCache,xbmcgui.WindowXML):
     def __init__(self,*args,store,channel_id=None,**kwargs):
         super().__init__(*args,**kwargs);self.store=store;self.experience=Experience(store)
         self.start=guide_start();self.offset=0;self.category=None;self.favourites=False
         self.rows=[];self.channels=[];self.focused_row=0;self.focused_cell=0;self.anchor=int(time.time())
         self.channel_id=channel_id;self.ready=False;self.gate=ActionGate(.15);self._populating=False
     def onInit(self):
+        self.clearControlCache()
         self.ready=True;self.window_id=xbmcgui.getCurrentWindowId()
         if self.channel_id:
             all_channels=self.experience.channels(limit=100000)
@@ -237,6 +274,7 @@ class GuideWindow(xbmcgui.WindowXML):
         self.getControl(303).setLabel(cell['title'])
         self.getControl(304).setText(channel['name']+' · '+stamp(p.get('start',cell['start']))+'[CR]'+(p.get('description') or 'No description was supplied. Choose OK for live viewing and recording options.'))
     def onFocus(self,ident):
+        if not self.ready:return
         for row in range(len(self.rows)):
             channel=self.rows[row]['channel'];focused=ident==400+row
             self.getControl(470+row).setLabel(('[COLOR FF101A20]' if focused else '')+channel['name']+('[/COLOR]' if focused else ''))
@@ -245,7 +283,9 @@ class GuideWindow(xbmcgui.WindowXML):
             self.focused_row=(ident-1000)//GRID_CELLS;self.focused_cell=(ident-1000)%GRID_CELLS
             if self.focused_row<len(self.rows) and self.focused_cell<len(self.rows[self.focused_row]['cells']):
                 self.details()
+    @home_action
     def onClick(self,ident):
+        if not self.ready:return
         if getattr(self,'_populating',False) or not self.gate.accept(ident):return
         if 1000<=ident<1000+GRID_ROWS*GRID_CELLS:
             channel,cell=self.selected()
@@ -270,7 +310,9 @@ class GuideWindow(xbmcgui.WindowXML):
             if selected>=0:
                 self.favourites=selected==len(groups);self.category=groups[selected]['id'] if selected<len(groups) else None;self.offset=0;self.populate()
         elif ident==3020:self.close()
+    @home_action
     def onAction(self,action):
+        if not self.ready:return
         if getattr(self,'_populating',False):return
         ident=action.getId();focus=self.getFocusId()
         if ident in (10,92):self.close();return
@@ -299,13 +341,17 @@ class GuideWindow(xbmcgui.WindowXML):
 
 def show_guide(store,channel_id=None):
     window=GuideWindow('SofaTVGuide.xml',str(ROOT),'Default','1080i',store=store,channel_id=channel_id)
-    class Refresh(xbmc.Monitor):
-        def onNotification(self,sender,method,data):
-            if method=='Other.SofaTV.Refresh' and window.ready and xbmcgui.getCurrentWindowId()==window.window_id:window.populate(preserve_focus=True)
-    monitor=Refresh();window.doModal();del window
+    monitor=_ScreenRefresh(window,preserve_focus=True)
+    token=MODALS.enter(window)
+    try:window.doModal()
+    finally:
+        window.ready=False;monitor.window=None
+        del monitor
+        del window
+        MODALS.leave(token)
 
 
-class RecordingLibrary(xbmcgui.WindowXML):
+class RecordingLibrary(ControlCache,xbmcgui.WindowXML):
     VIEWS=('recorded','upcoming','recording','failed','cloud')
     def __init__(self,*args,store,channel=None,owner=None,view='recorded',**kwargs):
         super().__init__(*args,**kwargs);self.store=store;self.channel=channel;self.owner=owner
@@ -314,6 +360,7 @@ class RecordingLibrary(xbmcgui.WindowXML):
         self.timers=Timers(store);self.cloud=Cloud(store,self.timers);self.library=Library(store,self.timers,self.cloud)
         self.remote=CloudLibrary(self.cloud);self.experience=Experience(store)
     def onInit(self):
+        self.clearControlCache()
         self.ready=True;self.window_id=xbmcgui.getCurrentWindowId();self.populate();self.setFocusId(900 if self.rows else 606)
     def close(self):
         if getattr(self,'_closing',False):return
@@ -411,14 +458,19 @@ class RecordingLibrary(xbmcgui.WindowXML):
         self.getControl(609).setLabel('Cancel timer' if active else 'Delete cloud' if cloud else 'Protected' if row.get('keep') else 'Delete USB')
         self.getControl(609).setEnabled(active or cloud or bool(row.get('available') and not row.get('keep')))
     def onFocus(self,ident):
+        if not self.ready:return
         if ident==900:self.details()
+    @home_action
     def onAction(self,action):
+        if not self.ready:return
         if getattr(self,'_populating',False):return
         if action.getId() in (10,92):
             if self.group_key:self.back_group()
             else:self.close()
         else:self.details()
+    @home_action
     def onClick(self,ident):
+        if not self.ready:return
         if getattr(self,'_populating',False) or not self.gate.accept(ident):return
         self.gate.busy=True
         try:self.dispatch_click(ident)
@@ -462,10 +514,7 @@ class RecordingLibrary(xbmcgui.WindowXML):
             else:self.close()
         elif ident==606:
             from .recording_ui import schedule
-            class Context:
-                store=self.store
-                def selected(inner):return self.channel
-            schedule(Context(),guide=False);self.populate()
+            schedule(_ScheduleContext(self.store,self.channel),guide=False);self.populate()
     def play_selected(self,resume=True):
         row=self.selected()
         if not row:return
@@ -572,19 +621,22 @@ class RecordingLibrary(xbmcgui.WindowXML):
 
 def show_library(store,channel=None,owner=None,view='recorded'):
     window=RecordingLibrary('SofaTVLibrary.xml',str(ROOT),'Default','1080i',store=store,channel=channel,owner=owner,view=view)
-    class Refresh(xbmc.Monitor):
-        def onNotification(self,sender,method,data):
-            if method=='Other.SofaTV.Refresh' and window.ready and hasattr(window,'window_id') and xbmcgui.getCurrentWindowId()==window.window_id:window.populate()
-    monitor=Refresh()
+    monitor=_ScreenRefresh(window)
+    token=MODALS.enter(window)
     try:window.doModal()
     except (RecordingError,CloudError,OSError,ValueError) as exc:error(str(exc) if isinstance(exc,(RecordingError,CloudError)) else 'Check your drive and the selected settings.')
-    finally:del window
+    finally:
+        window.ready=False;monitor.window=None
+        del monitor
+        del window
+        MODALS.leave(token)
 
 
-class PlaybackControls(xbmcgui.WindowXMLDialog):
+class PlaybackControls(ControlCache,xbmcgui.WindowXMLDialog):
     def __init__(self,*args,store,**kwargs):
         super().__init__(*args,**kwargs);self.store=store;self.gate=ActionGate(.15);self.ready=False
     def onInit(self):
+        self.clearControlCache()
         self.ready=True;self.window_id=xbmcgui.getCurrentWindowDialogId();self.populate();self.setFocusId(201)
     def close(self):
         # Retire callbacks before Kodi tears down this custom C++ window.
@@ -617,7 +669,9 @@ class PlaybackControls(xbmcgui.WindowXMLDialog):
         # likewise remain meaningful even before Kodi has a seekable snapshot.
         can_seek=view['seekable'] or view['mode'] in ('live','replay')
         self.getControl(209).setEnabled(can_seek);self.getControl(210).setEnabled(can_seek)
+    @home_action
     def onClick(self,ident):
+        if not self.ready:return
         if getattr(self,'_populating',False) or not self.gate.accept(ident):return
         self.gate.busy=True
         try:self.dispatch_click(ident)
@@ -679,17 +733,20 @@ class PlaybackControls(xbmcgui.WindowXMLDialog):
         if selected<0:return
         if audio:rpc(*playback_request('audio_stream',streams[selected]['index']))
         else:rpc(*playback_request('subtitle','off' if selected==0 else streams[selected-1]['index']))
+    @home_action
     def onAction(self,action):
+        if not self.ready:return
         if action.getId() in (10,92):self.close()
 
 
 def show_controls(store):
     window=PlaybackControls('SofaTVControls.xml',str(ROOT),'Default','1080i',store=store)
-    class Refresh(xbmc.Monitor):
-        def onNotification(self,sender,method,data):
-            if method=='Other.SofaTV.Playback' and window.ready:
-                try:window.populate()
-                except (RuntimeError,ValueError,TypeError):pass
-    monitor=Refresh();home=xbmcgui.Window(10000);home.setProperty('sofatv.playback-overlay','true')
-    try:window.doModal()
-    finally:window.ready=False;home.clearProperty('sofatv.playback-overlay');del monitor
+    monitor=_ScreenRefresh(window,notification='Other.SofaTV.Playback');home=xbmcgui.Window(10000)
+    token=MODALS.enter(window)
+    try:home.setProperty('sofatv.playback-overlay','true');window.doModal()
+    finally:
+        window.ready=False;monitor.window=None
+        home.clearProperty('sofatv.playback-overlay')
+        del monitor
+        del window
+        MODALS.leave(token)

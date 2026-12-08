@@ -45,7 +45,8 @@ def state(ids):
     labels.extend('Window(Home).Property(sofatv.'+key+')' for key in property_keys)
     def control_labels(ident):
         return ('Control.GetLabel('+str(ident)+')','Container('+str(ident)+').NumItems',
-                'Container('+str(ident)+').Position','Container('+str(ident)+').ListItem.Label')
+                'Container('+str(ident)+').Position','Container('+str(ident)+').CurrentItem',
+                'Container('+str(ident)+').ListItem.Label')
     for ident in ids:labels.extend(control_labels(ident))
     def get_info(names):
         return json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc':'2.0','id':1,'method':'XBMC.GetInfoLabels',
@@ -89,8 +90,13 @@ def state(ids):
         if filename and ident not in conditions:entry['missing']=True
         size=info.get('Container('+str(ident)+').NumItems','')
         position=info.get('Container('+str(ident)+').Position','')
+        current=info.get('Container('+str(ident)+').CurrentItem','')
         if size.isdecimal():entry['size']=int(size)
-        if position.lstrip('-').isdecimal():entry['selected']=int(position)
+        # SofaTV uses plain lists without Kodi's special parent-folder row.
+        # CurrentItem is the absolute one-based item; Position is only its
+        # viewport cursor and stops increasing when the list scrolls.
+        if current.isdecimal():entry['selected']=int(current)-1
+        if position.lstrip('-').isdecimal():entry['selected_viewport_position']=int(position)
         entry['selected_label']=info.get('Container('+str(ident)+').ListItem.Label','')
         result['controls'][str(ident)]=entry
     if focus:

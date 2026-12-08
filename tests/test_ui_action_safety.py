@@ -3,26 +3,30 @@
 These checks complement native journeys; they do not claim rendered TV coverage.
 """
 from pathlib import Path
-import ast,json,tempfile,threading,types,unittest,xml.etree.ElementTree as ET
+import ast,json,sys,tempfile,threading,types,unittest,xml.etree.ElementTree as ET
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'addons/script.sofatv'))
+from resources.lib.ui_window import ControlCache,home_action
 
 
 def method(name,globals=None):
- tree=ast.parse((ROOT/'addons/script.sofatv/default.py').read_text())
+ tree=ast.parse((ROOT/'addons/script.sofatv/resources/lib/television.py').read_text())
  node=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='Television')
  selected=next(n for n in node.body if isinstance(n,ast.FunctionDef) and n.name==name)
- module=ast.Module(body=[selected],type_ignores=[]);namespace=dict(globals or {})
+ module=ast.Module(body=[selected],type_ignores=[]);namespace=dict(globals or {});namespace['home_action']=home_action
  exec(compile(ast.fix_missing_locations(module),'<production UI '+name+'>','exec'),namespace)
  return namespace[name]
 
 
 class UIActionSafetyTests(unittest.TestCase):
  def test_first_run_and_configured_focus_choose_visible_purposeful_controls(self):
-  for count,configured,address,wanted in ((8,True,'192.0.2.1',1101),(0,True,'192.0.2.1',405),(0,False,'192.0.2.1',406),(0,False,'0.0.0.0',411)):
+  for count,configured,address,wanted in ((8,True,'192.0.2.1',1101),(0,True,'192.0.2.1',405),(0,False,'192.0.2.1',406),(0,False,'0.0.0.0',411),(8,False,'192.0.2.1',406),(8,False,'127.0.0.1',411)):
    with self.subTest(count=count,configured=configured,address=address):
     obj=types.SimpleNamespace(resume_state=None,home=types.SimpleNamespace(setProperty=lambda *args:None),store=types.SimpleNamespace(count=lambda:count,config=lambda:configured),
       apply_preferences=lambda:None,populate_groups=lambda:None,populate_channels=lambda:None)
     obj.setFocusId=lambda value:setattr(obj,'focus',value)
+    obj.clearControlCache=types.MethodType(ControlCache.clearControlCache,obj)
+    obj.home_focus=types.MethodType(method('home_focus',{'xbmc':types.SimpleNamespace(getIPAddress=lambda:address)}),obj)
     method('onInit',{'xbmcgui':types.SimpleNamespace(getCurrentWindowId=lambda:13000),'xbmc':types.SimpleNamespace(getIPAddress=lambda:address)})(obj)
     self.assertEqual(obj.focus,wanted)
   for p in (ROOT/'addons/script.sofatv/resources/skins/Default/1080i').glob('SofaTV*.xml'):

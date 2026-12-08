@@ -146,3 +146,19 @@ Use `tools/qa/soak-template.csv` for daily measurements and incident references.
 No unresolved critical or major defect may remain in a supported configuration. Critical examples include unbootable updates, secret/account exposure and unintended deletion. Major examples include a focus trap, reproducibly missed healthy-source recordings, false verified copies, corrupt playback or installation interrupting protected work. Cosmetic issues outside essential viewing flows can be documented.
 
 The release record must include the exact source/build hashes, host and actual CI results, native journey JSON, reviewed screenshots/diffs, performance scope, hardware matrix, soak record and known limitations. Until physical gates are completed, publish a candidate and leave the stable feed unchanged. App/shell OTA is not OS/kernel/firmware/FFmpeg/helper maintenance.
+
+## RC2 sustained memory gate
+
+Use the fixed root `memory-acceptance-policy.json` and `tools/qa/memory.py`. The primary workload exercises the replacement image's direct remote Stop mapping, alongside the same Home/Guide/Library/live actions. Keep compatibility-invoker attribution results separate. Ten minutes of fixed workload warmup precede at least sixty measured minutes and 120 complete cycles. Sample every five seconds, verify post-Stop quiet, and retain RSS/PSS/private dirty, host PID/start ticks, FD/thread/child/interpreter counts and exact source/startup configuration.
+
+```sh
+python3 tools/qa/memory.py --input /path/to/memory-run.json \
+  --policy memory-acceptance-policy.json --output /path/to/memory-result.json
+```
+
+A short or undersampled run is incomplete. Do not extend warmup until flat, change thresholds after observing a candidate, hide failures, force collection/heap trimming, or periodically restart the player. Native runs must use a separately marked, unlinked synthetic profile and one controller. Desktop acceptance does not replace the Pi/TV/provider matrix or the seven-day target soak. Use the inspected ARM allocator environment (MALLOC_MMAP_THRESHOLD_=8192, no extra arena override), rather than a bare desktop launch. Signed app/skin OTA retains older/custom userdata keymaps; use the replacement image for the complete tested direct-remote profile.
+
+
+The optional [memory investigation tools and exact synthetic inputs](https://github.com/knightblaster/sofatv-updates/releases/download/v1.5.0-rc.2/memory-investigation-tools.zip) include the canonical collector, seventeen separately tested offline collector checks, both predeclared policies and target-startup provenance. Its README describes the pinned desktop runtime and fresh isolated workspace. The separate memory-endurance-evidence.zip contains the final canonical run/result/policy for reanalysis. Collector tests are separate from the Source/GitHub CI count. Existing native runtimes/profiles, raw account files and private images are excluded.
+
+List observations use Container.CurrentItem-1 for absolute zero-based selection in SofaTV's plain lists. Container.Position is separately exposed as selected_viewport_position. Native verification demonstrated absolute7 versus viewport3 on the scrolled weekdays list; absence of absolute data is never silently treated as zero.

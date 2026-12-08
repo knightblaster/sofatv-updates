@@ -12,9 +12,12 @@ ROOT=Path(__file__).resolve().parents[1]
 SKIN=ROOT/'addons/script.sofatv/resources/skins/Default'
 sys.path.insert(0,str(ROOT/'addons/script.sofatv'))
 from resources.lib.ui_models import playback_view,recording_progress
+from resources.lib.ui_window import ControlCache,home_action
 SOURCE=ROOT/'addons/script.sofatv/resources/lib/ui_screens.py'
 
 def controller(name,scope):
+ scope.setdefault('ControlCache',ControlCache)
+ scope.setdefault('home_action',home_action)
  node=next(n for n in ast.parse(SOURCE.read_text()).body if getattr(n,'name',None)==name)
  exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),str(SOURCE),'exec'),scope)
  return scope[name]

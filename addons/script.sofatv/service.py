@@ -46,7 +46,8 @@ def run():
     # Do not replay a pending command left behind by a power cut.
     store.take_commands()
     home = xbmcgui.Window(10000)
-    monitor = xbmc.Monitor()
+    from resources.lib.remote import RemoteCommands
+    monitor = RemoteCommands(store,home)
     gate = PairingGate()
     if not store.config():
         gate.arm()
@@ -577,6 +578,7 @@ def run():
                         xbmcgui.Dialog().notification('SofaTV',str(exc),time=8000)
             if not pending_stop[0]:player.tick()
     finally:
+        monitor.detach()
         stop_worker.set()
         player.halt(asynchronous=True)
         player.stopped.wait(2)

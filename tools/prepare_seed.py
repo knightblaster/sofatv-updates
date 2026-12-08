@@ -8,7 +8,7 @@ if base.resolve()!=skin.resolve():
 for p in skin.rglob('*.xml'):
  p.write_text(p.read_text().replace('skin.estuary','skin.sofatv'),encoding='utf-8')
 p=skin/'addon.xml'
-r=E.parse(p);r.getroot().set('name','SofaTV Shell');r.getroot().set('version','1.4.91');r.getroot().set('provider-name','SofaTV; Estuary by phil65 and Ichabod Fletchman')
+r=E.parse(p);r.getroot().set('name','SofaTV Shell');r.getroot().set('version','1.4.92');r.getroot().set('provider-name','SofaTV; Estuary by phil65 and Ichabod Fletchman')
 r.write(p,encoding='utf-8',xml_declaration=True)
 (skin/'xml/Home.xml').write_text('''<?xml version="1.0" encoding="UTF-8"?><window>
 <defaultcontrol>10</defaultcontrol><onload>RunScript(script.sofatv)</onload><controls>
@@ -26,11 +26,11 @@ E.indent(r);E.ElementTree(r).write(user/'guisettings.xml',encoding='utf-8',xml_d
 (user/'advancedsettings.xml').write_text('''<advancedsettings><loglevel hide="true">-1</loglevel><splash>false</splash></advancedsettings>''')
 # Keep detailed Kodi logging off: stream URLs can contain provider credentials.
 key=E.Element('keymap');glob=E.SubElement(key,'global')
-for device,keys in [('keyboard',{'home':'RunScript(script.sofatv)','f1':'RunScript(script.sofatv)'}),('remote',{'guide':'RunScript(script.sofatv,guide)','livetv':'RunScript(script.sofatv)'})]:
+for device,keys in [('keyboard',{'home':'NotifyAll(SofaTV,SofaTV.RemoteUI,{"command":"home"})','f1':'RunScript(script.sofatv)'}),('remote',{'guide':'NotifyAll(SofaTV,SofaTV.RemoteUI,{"command":"guide"})','livetv':'NotifyAll(SofaTV,SofaTV.RemoteUI,{"command":"home"})'})]:
  d=E.SubElement(glob,device)
  for k,v in keys.items():E.SubElement(d,k).text=v
 full=E.SubElement(key,'FullscreenVideo')
-for device,keys in [('keyboard',{'pageup':'RunScript(script.sofatv,next)','pagedown':'RunScript(script.sofatv,previous)','x':'RunScript(script.sofatv,stop)','escape':'RunScript(script.sofatv)','backspace':'RunScript(script.sofatv)','left':'RunScript(script.sofatv,rewind)','right':'RunScript(script.sofatv,forward)','return':'RunScript(script.sofatv,controls)','enter':'RunScript(script.sofatv,controls)','space':'RunScript(script.sofatv,pause)'}),('remote',{'channelplus':'RunScript(script.sofatv,next)','channelminus':'RunScript(script.sofatv,previous)','back':'RunScript(script.sofatv)','stop':'RunScript(script.sofatv,stop)','guide':'RunScript(script.sofatv,guide)','left':'RunScript(script.sofatv,rewind)','right':'RunScript(script.sofatv,forward)','select':'RunScript(script.sofatv,controls)','info':'RunScript(script.sofatv,controls)','pause':'RunScript(script.sofatv,pause)','record':'RunScript(script.sofatv,record)'})]:
+for device,keys in [('keyboard',{'pageup':'NotifyAll(SofaTV,SofaTV.Remote,{"command":"next"})','pagedown':'NotifyAll(SofaTV,SofaTV.Remote,{"command":"previous"})','x':'NotifyAll(SofaTV,SofaTV.Remote,{"command":"stop"})','escape':'NotifyAll(SofaTV,SofaTV.RemoteUI,{"command":"home"})','backspace':'NotifyAll(SofaTV,SofaTV.RemoteUI,{"command":"home"})','left':'NotifyAll(SofaTV,SofaTV.Remote,{"command":"rewind"})','right':'NotifyAll(SofaTV,SofaTV.Remote,{"command":"forward"})','return':'NotifyAll(SofaTV,SofaTV.RemoteUI,{"command":"controls"})','enter':'NotifyAll(SofaTV,SofaTV.RemoteUI,{"command":"controls"})','space':'NotifyAll(SofaTV,SofaTV.Remote,{"command":"pause"})'}),('remote',{'channelplus':'NotifyAll(SofaTV,SofaTV.Remote,{"command":"next"})','channelminus':'NotifyAll(SofaTV,SofaTV.Remote,{"command":"previous"})','back':'NotifyAll(SofaTV,SofaTV.RemoteUI,{"command":"home"})','stop':'NotifyAll(SofaTV,SofaTV.Remote,{"command":"stop"})','guide':'NotifyAll(SofaTV,SofaTV.RemoteUI,{"command":"guide"})','left':'NotifyAll(SofaTV,SofaTV.Remote,{"command":"rewind"})','right':'NotifyAll(SofaTV,SofaTV.Remote,{"command":"forward"})','select':'NotifyAll(SofaTV,SofaTV.RemoteUI,{"command":"controls"})','info':'NotifyAll(SofaTV,SofaTV.RemoteUI,{"command":"controls"})','pause':'NotifyAll(SofaTV,SofaTV.Remote,{"command":"pause"})','record':'NotifyAll(SofaTV,SofaTV.Remote,{"command":"record"})'})]:
  d=E.SubElement(full,device)
  for k,v in keys.items():E.SubElement(d,k).text=v
 E.indent(key);E.ElementTree(key).write(user/'keymaps/sofatv.xml',encoding='utf-8',xml_declaration=True)
@@ -70,5 +70,8 @@ shutil.copy2(root/'addons/script.sofatv/resources/lib/ota.py',helper/'ota.py')
 shutil.copy2(root/'tools/trusted-update.pem',helper/'trusted-update.pem')
 drop=seed/'.config/system.d/kodi.service.d';drop.mkdir(parents=True,exist_ok=True)
 (drop/'sofatv-ota.conf').write_text('[Service]\nExecStartPre=/usr/bin/python3 /storage/.config/sofatv/ota_bootstrap.py preflight\nExecStartPost=/usr/bin/python3 /storage/.config/sofatv/ota_bootstrap.py health\nTimeoutStartSec=180\n')
+# Keep LibreELEC's platform allocator policy. Remove only our experimental
+# build-seed override so reusing a local seed cannot carry it into an image.
+(drop/'sofatv-memory.conf').unlink(missing_ok=True)
 
 (helper/'update-source.json').write_text('{"repository":"knightblaster/sofatv-updates"}\n')

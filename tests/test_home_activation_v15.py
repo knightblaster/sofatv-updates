@@ -4,17 +4,20 @@ from pathlib import Path
 import threading
 import types
 import unittest
+import sys
 from unittest.mock import Mock
 
 ROOT=Path(__file__).resolve().parents[1]
-TREE=ast.parse((ROOT/'addons/script.sofatv/default.py').read_text())
+sys.path.insert(0,str(ROOT/'addons/script.sofatv'))
+from resources.lib.ui_window import home_action
+TREE=ast.parse((ROOT/'addons/script.sofatv/resources/lib/television.py').read_text())
 HOME=next(n for n in TREE.body if isinstance(n,ast.ClassDef) and n.name=='Television')
 
 
 def controller(clock,modal):
-    methods={'onClick','activate_click','dispatch_click','activate','onAction','onFocus'}
+    methods={'onClick','activate_click','dispatch_click','activate','onAction','onFocus','home_focus'}
     cls=ast.ClassDef(name='HomeController',bases=[],keywords=[],decorator_list=[],body=[n for n in HOME.body if isinstance(n,ast.FunctionDef) and n.name in methods])
-    namespace={'time':types.SimpleNamespace(monotonic=lambda:clock[0]),'RecordingError':RuntimeError,
+    namespace={'time':types.SimpleNamespace(monotonic=lambda:clock[0]),'RecordingError':RuntimeError,'home_action':home_action,
         'error':Mock(),'show_library':modal,'show_guide':modal,'show_programme':modal}
     exec(compile(ast.fix_missing_locations(ast.Module(body=[cls],type_ignores=[])),'<production Home activation>','exec'),namespace)
     window=namespace['HomeController']();window.ready=True;window.populating=False;window.view='home'
@@ -23,7 +26,7 @@ def controller(clock,modal):
     window.selected_row=lambda:window.row;window.getFocusId=lambda:window.focus
     window.setFocusId=lambda ident:setattr(window,'focus',ident);window.update_details=Mock()
     window.populate_groups=Mock();window.populate_channels=Mock()
-    window.store=types.SimpleNamespace(command=Mock())
+    window.store=types.SimpleNamespace(command=Mock(),config=lambda:True,count=lambda:12)
     return window
 
 

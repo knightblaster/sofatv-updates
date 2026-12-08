@@ -1,13 +1,15 @@
 """Footer navigation must return to content visible in the current section."""
 from pathlib import Path
-import ast,threading,types,unittest,xml.etree.ElementTree as ET
+import ast,sys,threading,types,unittest,xml.etree.ElementTree as ET
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'addons/script.sofatv'))
+from resources.lib.ui_window import home_action
 
 def action_method():
- tree=ast.parse((ROOT/'addons/script.sofatv/default.py').read_text())
+ tree=ast.parse((ROOT/'addons/script.sofatv/resources/lib/television.py').read_text())
  cls=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='Television')
  node=next(n for n in cls.body if isinstance(n,ast.FunctionDef) and n.name=='onAction')
- namespace={};exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<production footer navigation>','exec'),namespace)
+ namespace={'home_action':home_action};exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<production footer navigation>','exec'),namespace)
  return namespace['onAction']
 
 class FooterFocusTests(unittest.TestCase):
@@ -51,5 +53,36 @@ class FooterFocusTests(unittest.TestCase):
   for ident in (415,416,417,418,421):
    node=root.find('.//control[@id="'+str(ident)+'"]')
    self.assertEqual(node.findtext('onup'),'1102');self.assertEqual(node.findtext('ondown'),'1102')
+
+class HomeEntryFocusTests(unittest.TestCase):
+ def test_explicit_home_focus_matches_setup_visibility_even_with_cached_rows(self):
+  tree=ast.parse((ROOT/'addons/script.sofatv/resources/lib/television.py').read_text())
+  cls=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='Television')
+  methods=[n for n in cls.body if isinstance(n,ast.FunctionDef) and n.name in ('home_focus','dispatch_click')]
+  xml=ET.parse(ROOT/'addons/script.sofatv/resources/skins/Default/1080i/SofaTV.xml').getroot()
+  conditions={}
+  def visit(node,parents):
+   visible=node.findtext('visible');path=parents+([visible] if visible else [])
+   if node.tag=='control' and node.get('id'):conditions[int(node.get('id'))]=path
+   for child in node:
+    if child.tag in ('control','controls'):visit(child,path)
+  visit(xml,[])
+  cases=((True,12,'192.0.2.1',1101),(True,0,'192.0.2.1',405),(False,0,'192.0.2.1',406),
+         (False,0,'0.0.0.0',411),(False,12,'192.0.2.1',406),(False,12,'127.0.0.1',411),(False,12,'::1',411))
+  for configured,count,address,wanted in cases:
+   with self.subTest(configured=configured,count=count,address=address):
+    namespace={'home_action':home_action,'xbmc':types.SimpleNamespace(getIPAddress=lambda:address)}
+    exec(compile(ast.fix_missing_locations(ast.Module(body=methods,type_ignores=[])),'<production explicit Home focus>','exec'),namespace)
+    obj=types.SimpleNamespace(ready=True,view='search',store=types.SimpleNamespace(config=lambda:configured,count=lambda:count),
+       populate_groups=lambda:None,populate_channels=lambda:None,update_details=lambda:None)
+    obj.setFocusId=lambda ident:setattr(obj,'focus',ident)
+    obj.home_focus=types.MethodType(namespace['home_focus'],obj)
+    namespace['dispatch_click'](obj,412)
+    self.assertEqual(obj.focus,wanted);self.assertEqual(obj.view,'home')
+    for condition in conditions[wanted]:
+     if 'sofatv.setup' in condition:
+      self.assertEqual(condition.startswith('!'),configured,'The chosen control must be visible in the actual setup/main XML group')
+     elif 'sofatv.section' in condition:
+      self.assertEqual(condition,'String.IsEqual(Window.Property(sofatv.section),home)')
 
 if __name__=='__main__':unittest.main()

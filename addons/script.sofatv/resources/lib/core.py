@@ -15,7 +15,7 @@ from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 
-VERSION = '1.4.91'
+VERSION = '1.4.92'
 MAX_JSON = 32 * 1024 * 1024
 MAX_EPG = 64 * 1024 * 1024
 

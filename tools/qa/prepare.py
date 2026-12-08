@@ -63,7 +63,7 @@ def prepare(runtime,work,scenario='standard',desktop_gui=None,theme='normal',**f
     (user/'advancedsettings.xml').write_text('<advancedsettings><loglevel hide="true">-1</loglevel><splash>false</splash></advancedsettings>')
     # These mappings exercise SofaTV's essential keys without dedicated coloured buttons.
     (user/'keymaps').mkdir(exist_ok=True)
-    (user/'keymaps/sofatv-qa.xml').write_text('''<keymap><global><keyboard><home>RunScript(script.sofatv)</home></keyboard></global><FullscreenVideo><keyboard><backspace>RunScript(script.sofatv)</backspace><escape>RunScript(script.sofatv)</escape><return>RunScript(script.sofatv,controls)</return><left>RunScript(script.sofatv,rewind)</left><right>RunScript(script.sofatv,forward)</right><space>RunScript(script.sofatv,pause)</space></keyboard></FullscreenVideo></keymap>''')
+    (user/'keymaps/sofatv-qa.xml').write_text('''<keymap><global><keyboard><home>NotifyAll(SofaTV,SofaTV.RemoteUI,{"command":"home"})</home></keyboard></global><FullscreenVideo><keyboard><backspace>NotifyAll(SofaTV,SofaTV.RemoteUI,{"command":"home"})</backspace><escape>NotifyAll(SofaTV,SofaTV.RemoteUI,{"command":"home"})</escape><return>NotifyAll(SofaTV,SofaTV.RemoteUI,{"command":"controls"})</return><left>NotifyAll(SofaTV,SofaTV.Remote,{"command":"rewind"})</left><right>NotifyAll(SofaTV,SofaTV.Remote,{"command":"forward"})</right><space>NotifyAll(SofaTV,SofaTV.Remote,{"command":"pause"})</space></keyboard></FullscreenVideo></keymap>''')
     helper=work/'helper';helper.mkdir(exist_ok=True)
     for name,source in (('ota.py',SOURCE/'addons/script.sofatv/resources/lib/ota.py'),('ota_bootstrap.py',SOURCE/'tools/ota_bootstrap.py'),('trusted-update.pem',SOURCE/'tools/trusted-update.pem')):
         shutil.copyfile(source,helper/name)

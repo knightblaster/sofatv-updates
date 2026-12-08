@@ -1,0 +1,51 @@
+{
+  "schema": "sofatv-memory-policy-v1",
+  "policy_id": "rc2-desktop-memory-acceptance-2",
+  "created_at_utc": "2026-12-08T02:56:15.333820+00:00",
+  "workload_id": "home-guide-library-live-notify-stop-v2",
+  "warmup_seconds": 600,
+  "minimum_measurement_seconds": 3600,
+  "minimum_complete_cycles": 120,
+  "sample_interval_seconds": 5,
+  "maximum_sample_gap_seconds": 15,
+  "minimum_sample_coverage": 0.95,
+  "quiescence_seconds": 10,
+  "late_window_seconds": 1800,
+  "endpoint_median_window_seconds": 60,
+  "memory_metrics": [
+    "rss_mib",
+    "pss_mib",
+    "private_dirty_mib"
+  ],
+  "maximum_late_growth_mib": 16,
+  "maximum_late_growth_fraction": 0.03,
+  "maximum_late_slope_mib_per_minute": 0.1,
+  "required_lifecycle_tolerances": {
+    "fds": 2,
+    "threads": 2,
+    "children": 0,
+    "interpreters": 0
+  },
+  "optional_lifecycle_counts": [
+    "windows",
+    "monitors"
+  ],
+  "forbidden_interventions": [
+    "process_restart",
+    "forced_gc",
+    "heap_trim"
+  ],
+  "require_same_host_pid_and_start_ticks": true,
+  "require_source_unchanged": true,
+  "require_fixed_allocator_environment": true,
+  "compare_measurement_halves": true,
+  "warmup_policy": "Fixed10minutes, never extend until flat. Measure\u226560minutes after it and\u2265120 original complete cycles starting after warmup.",
+  "quiescence_policy": "PostStop with no player, active recording, pending playback command or provider video connection; require\u226510seconds before samples count as quiescent.",
+  "growth_policy": "For each metric, late30minute endpoint medians may grow by no more than max16MiB or3% of that metric baseline; late OLS slope\u22640.1MiB/min. Report both halves independently.",
+  "lifecycle_policy": "Compare final quiescent medians to first postwarmup quiescent medians, with stated tolerances. Missing required counts prevents a pass; optional unmeasured window/monitor counts must be disclosed.",
+  "short_run_policy": "Short/undersampled evidence is incomplete, never a pass. Cold-start growth is reported but is not labeled a leak merely because fixed warmup was not completed.",
+  "scope": "Desktop candidate bounded-memory regression gate for measured workload. Does not qualify Pi thermals,4K codecs, physicalTV/CEC, realprovider/pCloud or seven-day operation.",
+  "revision_reason": "The candidate fresh-image production Stop keymap uses NotifyAll. Test the same Home, Guide, Library, live channel, Stop and Home user sequence with that actual transport. Original v1 RunScript compatibility evidence and policy are preserved; residual SDK interpreter retention is not claimed fixed by this workload.",
+  "stop_transport": "NotifyAll(SofaTV,SofaTV.Remote,{\"command\":\"stop\"}); require a fresh durable command sequence, consumed stop queue, Stopped metadata and no active player.",
+  "threshold_change": "None. Fixed warmup, measured duration, cycle counts, sampling, quiescence, memory growth/slope and lifecycle tolerances are byte-equivalent values to v1."
+}

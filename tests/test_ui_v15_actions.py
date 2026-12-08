@@ -9,9 +9,12 @@ from unittest.mock import Mock
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'addons/script.sofatv'))
 from resources.lib.ui_models import ActionGate,nearest_cell,GRID_ROWS,GRID_CELLS,GRID_SPAN
 from resources.lib.recording import RecordingError
+from resources.lib.ui_window import ControlCache,home_action
 SOURCE=Path(__file__).resolve().parents[1]/'addons/script.sofatv/resources/lib/ui_screens.py'
 
 def body(name,scope):
+ scope.setdefault('ControlCache',ControlCache)
+ scope.setdefault('home_action',home_action)
  tree=ast.parse(SOURCE.read_text());node=next(n for n in tree.body if getattr(n,'name',None)==name)
  module=ast.Module(body=[node],type_ignores=[]);exec(compile(ast.fix_missing_locations(module),str(SOURCE),'exec'),scope)
  return scope[name]
@@ -43,13 +46,13 @@ class ProgrammeActionTests(unittest.TestCase):
   rules.add.assert_not_called();store.command.assert_not_called()
  def test_onclick_repeat_is_debounced_and_reentrant_action_is_ignored(self):
   cls=body('ProgrammeDetails',{'xbmcgui':types.SimpleNamespace(WindowXMLDialog=object),'ActionGate':ActionGate})
-  window=object.__new__(cls);window.gate=ActionGate();calls=[]
+  window=object.__new__(cls);window.gate=ActionGate();window.ready=True;calls=[]
   window.dispatch_click=lambda ident:(calls.append(ident),window.onClick(ident))
   window.onClick(511);window.onClick(511)
   self.assertEqual(calls,[511]);self.assertFalse(window.gate.busy)
  def test_dispatch_exception_does_not_leave_window_busy_forever(self):
   cls=body('ProgrammeDetails',{'xbmcgui':types.SimpleNamespace(WindowXMLDialog=object),'ActionGate':ActionGate})
-  window=object.__new__(cls);window.gate=ActionGate();window.dispatch_click=Mock(side_effect=ValueError('synthetic'))
+  window=object.__new__(cls);window.gate=ActionGate();window.ready=True;window.dispatch_click=Mock(side_effect=ValueError('synthetic'))
   with self.assertRaises(ValueError):window.onClick(511)
   self.assertFalse(window.gate.busy)
 
@@ -133,7 +136,7 @@ class GuideAnchorTests(unittest.TestCase):
  def window(self):
   scope={'xbmcgui':types.SimpleNamespace(WindowXML=object),'GRID_ROWS':GRID_ROWS,'GRID_CELLS':GRID_CELLS,
          'GRID_SPAN':GRID_SPAN,'nearest_cell':nearest_cell,'ActionGate':ActionGate}
-  cls=body('GuideWindow',scope);window=object.__new__(cls)
+  cls=body('GuideWindow',scope);window=object.__new__(cls);window.ready=True
   window.rows=[{'channel':{'name':'One','num':1},'cells':[{'start':0,'stop':120},{'start':120,'stop':1000}]},
                {'channel':{'name':'Two','num':2},'cells':[{'start':0,'stop':1000}]},
                {'channel':{'name':'Three','num':3},'cells':[{'start':0,'stop':150},{'start':150,'stop':1000}]}]

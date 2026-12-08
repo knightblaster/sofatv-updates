@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addon id="skin.sofatv" version="1.4.91" name="SofaTV Shell" provider-name="SofaTV; Estuary by phil65 and Ichabod Fletchman">
+<addon id="skin.sofatv" version="1.4.92" name="SofaTV Shell" provider-name="SofaTV; Estuary by phil65 and Ichabod Fletchman">
 	<requires>
 		<import addon="xbmc.gui" version="5.17.0" />
 	</requires>

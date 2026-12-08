@@ -1,8 +1,16 @@
-# SofaTV 1.5 RC1 · Raspberry Pi 5
+# SofaTV 1.5 RC2 · Raspberry Pi 5
 
-SofaTV is a remote-operated Xtream live-TV and DVR appliance on LibreELEC 12.2.1 / Kodi 21.3. This candidate emphasizes TV usability and repeatable QA. The public tag is **v1.5.0-rc.1**, with numeric app version **1.4.91**. Physical Pi/TV/provider qualification and a seven-day soak are required before stable 1.5.
+SofaTV is a remote-operated Xtream live-TV and DVR appliance on LibreELEC 12.2.1 / Kodi 21.3. This candidate emphasizes TV usability and repeatable QA. The public tag is **v1.5.0-rc.2**, with numeric app version **1.4.92**. Physical Pi/TV/provider qualification and a seven-day soak are required before stable 1.5.
 
-[Release and public image](https://github.com/knightblaster/sofatv-updates/releases/tag/v1.5.0-rc.1) · [Feature scope](FEATURE-MATRIX.md) · [Validation](VALIDATION.md) · [Repeatable QA](QA.md)
+[Release and public image](https://github.com/knightblaster/sofatv-updates/releases/tag/v1.5.0-rc.2) · [Feature scope](FEATURE-MATRIX.md) · [Validation](VALIDATION.md) · [Repeatable QA](QA.md)
+
+## Memory changes in RC2
+
+The original desktop smoke omitted the Pi image's existing allocator setting. Matching the official ARM profile (`MALLOC_MMAP_THRESHOLD_=8192`) kept the same short playback test near308 MiB; an additional arena limit gave no benefit, so the image preserves vendor defaults.
+
+RC2 fixes separately reproduced application retention: normal remote actions and screen requests use persistent owners, native control wrappers are reused, and Home closes owned windows instead of hiding a still-running modal. Nested picker workflows cancel cleanly; first-run and font reentry restore visible focus. See [the investigation](MEMORY.md) and measured release evidence in [Validation](VALIDATION.md).
+
+The fresh image includes direct remote mappings. App/skin OTA carries the application fixes, while retaining older/custom userdata keymaps. Legacy RunScript shortcuts remain functional through a minimal forwarder; the desktop SDK still showed a small per-invocation cost. Use the replacement image for the complete tested remote profile.
 
 ## New in 1.5
 
@@ -18,7 +26,7 @@ SofaTV is a remote-operated Xtream live-TV and DVR appliance on LibreELEC 12.2.1
 
 ## Flash and set up
 
-1. Use Raspberry Pi Imager → **Use custom** and select `SofaTV-Pi5-1.5.0-rc.1.img.gz`. Prefer a spare 16 GB or larger microSD. Writing erases the selected card. Skip OS customization.
+1. Use Raspberry Pi Imager → **Use custom** and select `SofaTV-Pi5-1.5.0-rc.2.img.gz`. Prefer a spare 16 GB or larger microSD. Writing erases the selected card. Skip OS customization.
 2. Connect HDMI0 (nearest USB-C), a suitable power supply and cooled Pi 5 case. This image is Pi 5 only.
 3. Ethernet uses DHCP. For wireless choose **Wi-Fi / network setup**. In LibreELEC Network enable Wireless Networks, set the actual country (Philippines: PH), then select the network under Connections and enter its password.
 4. Scan the TV setup QR on a phone on the same network, enter the displayed temporary code and supply your Xtream server/username/password. Remote account entry is also available. Your own subscription is required.
@@ -62,7 +70,7 @@ Rebuild on Linux with Python 3.9+, OpenSSL and e2fsprogs. A clean Git checkout r
 ```sh
 nice -n 10 ionice -c 3 python3 tools/build_image.py \
   --base /path/to/LibreELEC-RPi5.aarch64-12.2.1.img.gz \
-  --output /path/to/SofaTV-Pi5-1.5.0-rc.1.img.gz \
+  --output /path/to/SofaTV-Pi5-1.5.0-rc.2.img.gz \
   --work /path/to/build-work
 ```
 
@@ -71,5 +79,3 @@ The rootless builder opens regular workspace files only, preserves the official 
 No VOD/catch-up catalogue, multiview, automatic commercial skip, automatic sports-overrun detection, away-from-home service, household sync/stream coordination or non-Pi-5 port is included. Existing licenses and pinned dependency/source links are in THIRD-PARTY-NOTICES.md.
 
 Legacy/imported recordings can have seeking limits. A single long TS part can reset to its beginning after an apparent seek, and older HLS recordings that reset timestamps in every part can reach EOF when resuming or seeking. Keep those recordings and test from the beginning before relying on resume. This candidate preserves their video; new HLS capture uses continuous timestamps and normal approximately 15-second parts, with native evidence recorded separately.
-
-The final five-minute desktop smoke completed 22 cycles with no functional failures or restarts. Passive RSS grew from about 294 MiB to 710 MiB; the cause is unattributed. No retained catalogue DB descriptors or significant memory/I/O pressure were found. This is an open long-run memory finding, not a leak-free or Raspberry Pi qualification claim. TCP sampling observed at most one Kodi-owned and one server ESTABLISHED socket, with closing sockets explaining the raw provider-handler counter peak of three; sub-sample overlap is not ruled out.

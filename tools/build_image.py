@@ -115,12 +115,16 @@ def build(base,output,work,private_pcloud=None):
             shutil.copyfileobj(src,dst,1024*1024)
     checksum=digest(output)
     output.with_name(output.name+'.sha256').write_text(checksum+'  '+output.name+'\n')
-    manifest={'name':'SofaTV','version':'1.5.0-rc.1','app_version':'1.4.91','target':'Raspberry Pi 5',
+    manifest={'name':'SofaTV','version':'1.5.0-rc.2','app_version':'1.4.92','target':'Raspberry Pi 5',
               'base':BASE_NAME,'base_sha256':BASE_SHA256,'boot_partition_sha256':boot_hash,
               'image_sha256':checksum,'compressed_bytes':output.stat().st_size,
               'image_bytes':image.stat().st_size,'storage_bytes':size,
               'credentials_included':bool(private_pcloud),'hardware_boot_tested':False,
-              'storage_expands_to_card':False,'minimum_card':'8 GB recommended; 16 GB or larger preferred'}
+              'storage_expands_to_card':False,'minimum_card':'8 GB recommended; 16 GB or larger preferred',
+              'kodi_startup_environment':{'MALLOC_MMAP_THRESHOLD_':'8192'},
+              'allocator_profile':'Unmodified LibreELEC ARM startup defaults',
+              'additional_allocator_overrides':{},
+              'startup_environment_updated_by_app_ota':False}
     output.with_name('build-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
     if private_pcloud:
         output.chmod(0o600)
