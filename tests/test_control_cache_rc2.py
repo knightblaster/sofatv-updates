@@ -3,6 +3,7 @@ import ast
 import gc
 from pathlib import Path
 import sys
+import types
 import unittest
 import weakref
 
@@ -81,10 +82,32 @@ class ControlCacheTests(unittest.TestCase):
         self.assertEqual(window.constructor,(('SofaTV.xml','root'),{'store':'synthetic'}))
         self.assertFalse(hasattr(window,'_sofatv_controls'),'Allocate the cache only when a control is requested')
 
-    def test_all_six_production_windows_put_cache_before_the_native_base(self):
+    def test_all_production_windows_reset_cache_before_control_or_population_work(self):
         expected={'television.py':{'Television':'WindowXML'},'ui_screens.py':{
             'ProgrammeDetails':'WindowXMLDialog','GuideWindow':'WindowXML','RecordingLibrary':'WindowXML','PlaybackControls':'WindowXMLDialog'},
-            'ui_dialogs.py':{'Choices':'WindowXMLDialog'}}
+            'ui_dialogs.py':{'Choices':'WindowXMLDialog'},'ui_hub.py':{'CachedBrowser':'WindowXML'}}
+        class FirstControlWork(Exception):pass
+        class Lifecycle:
+            def __init__(self):self.held=False
+            def __enter__(self):self.held=True;return self
+            def __exit__(self,*args):self.held=False
+        test=self
+        class InitializationProbe(ControlCache):
+            def __init__(self,name):
+                self.name=name;self.events=[];self._lifecycle=Lifecycle();self._initializing=False
+                self._sofatv_controls={301:Control()};self.programme={};self.channel={'name':'Synthetic'}
+                self.channel_id='';self.title='Synthetic';self.description='';self.confirmation=False
+                self.home=types.SimpleNamespace(clearProperty=lambda *args:None,setProperty=lambda *args:None)
+            def clearControlCache(self):
+                self.events.append('reset');ControlCache.clearControlCache(self)
+            def first_control_work(self,*args,**kwargs):
+                test.assertEqual(self.events,['reset'],'A new XML epoch must clear old wrappers before any control/population access')
+                test.assertEqual(self._sofatv_controls,{})
+                if self.name=='Television':test.assertTrue(self._lifecycle.held,'Home initialization must hold its lifecycle lock during GUI work')
+                self.events.append('control-work');raise FirstControlWork()
+            getControl=populate=apply_preferences=first_control_work
+            def setProperty(self,*args):pass
+            def _cancel_home_completion(self):pass
         for file,classes in expected.items():
             tree=ast.parse((APP/'resources/lib'/file).read_text())
             for name,native in classes.items():
@@ -94,9 +117,12 @@ class ControlCacheTests(unittest.TestCase):
                     self.assertIsInstance(node.bases[0],ast.Name);self.assertEqual(node.bases[0].id,'ControlCache')
                     self.assertIsInstance(node.bases[1],ast.Attribute);self.assertEqual(node.bases[1].attr,native)
                     init=next(method for method in node.body if isinstance(method,ast.FunctionDef) and method.name=='onInit')
-                    first=init.body[0]
-                    self.assertIsInstance(first,ast.Expr);self.assertIsInstance(first.value,ast.Call)
-                    self.assertEqual(first.value.func.attr,'clearControlCache','Reset before any native GUI work in a new XML epoch')
+                    scope={'xbmcgui':types.SimpleNamespace(getCurrentWindowId=lambda:13000,getCurrentWindowDialogId=lambda:13001)}
+                    exec(compile(ast.fix_missing_locations(ast.Module(body=[init],type_ignores=[])),str(APP/'resources/lib'/file),'exec'),scope)
+                    probe=InitializationProbe(name)
+                    with self.assertRaises(FirstControlWork):scope['onInit'](probe)
+                    self.assertEqual(probe.events,['reset','control-work'])
+                    self.assertFalse(probe._lifecycle.held,'Initialization must release its lifecycle lock when control work raises')
 
 
 if __name__=='__main__':unittest.main()

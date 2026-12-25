@@ -3,6 +3,8 @@ import datetime as dt
 import gzip
 import io
 import json
+import sqlite3
+from unittest.mock import Mock, patch
 import os
 from pathlib import Path
 import sys
@@ -34,6 +36,96 @@ class CoreTests(unittest.TestCase):
         self.temp.cleanup()
     def seed(self):
         self.store.replace_catalog([('news','News')],[('11','One','news','one',1),('12','Two','news','two',2)])
+
+    def test_idle_service_connection_preserves_wal_without_blocking_checkpoints(self):
+        wal=Path(str(self.store.database)+'-wal')
+        with self.store.catalog_session():
+            self.store.set_meta('key','one')
+            self.assertTrue(wal.exists())
+            first=wal.stat().st_ino
+            for i in range(20):
+                self.store.set_meta('key',str(i))
+                self.assertEqual(self.store.meta('key'),str(i))
+                self.assertEqual(wal.stat().st_ino,first)
+            with self.store.connect() as db:
+                self.assertEqual(tuple(db.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()),(0,0,0))
+            self.assertEqual(wal.stat().st_size,0)
+        self.assertFalse(wal.exists())
+        self.assertEqual(self.store.meta('key'),'19')
+
+    def test_concurrent_ui_and_service_metadata_during_stops(self):
+        start=threading.Barrier(3)
+        self.store.set_meta('viewer','restricted')
+        def worker(role):
+            start.wait()
+            for i in range(90):
+                if role=='stop':
+                    self.store.set_meta('playback_status','Stopping playback…')
+                    self.store.confirm_stopped()
+                elif role=='ui':
+                    self.assertEqual(self.store.meta('viewer'),'restricted')
+                else:
+                    self.store.set_meta('health',i)
+        with self.store.catalog_session():
+            with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+                list(pool.map(worker,['stop','ui','health']))
+        with self.store.connect() as db:
+            self.assertEqual(db.execute('PRAGMA integrity_check').fetchone()[0],'ok')
+        self.assertEqual(self.store.meta('playback_status'),'Stopped')
+        self.assertEqual(self.store.meta('health'),'89')
+
+    def test_catalog_session_closes_after_error(self):
+        with self.assertRaisesRegex(RuntimeError,'abort'):
+            with self.store.catalog_session():
+                self.store.set_meta('committed','yes')
+                raise RuntimeError('abort')
+        self.assertFalse(Path(str(self.store.database)+'-wal').exists())
+        self.assertEqual(self.store.meta('committed'),'yes')
+
+    def test_stop_status_and_recording_guard_commit_together(self):
+        self.store.set_meta('playing_recording','active')
+        self.store.set_meta('playback_status','Stopping playback…')
+        with self.store.connect() as db:
+            db.execute("""CREATE TRIGGER reject_stop BEFORE INSERT ON meta
+                WHEN NEW.key='playback_status' AND NEW.value='Stopped'
+                BEGIN SELECT RAISE(ABORT,'reject'); END""")
+        with self.assertRaises(sqlite3.IntegrityError):self.store.confirm_stopped()
+        self.assertEqual(self.store.meta('playing_recording'),'active')
+        self.assertEqual(self.store.meta('playback_status'),'Stopping playback…')
+        with self.store.connect() as db:db.execute('DROP TRIGGER reject_stop')
+        self.store.confirm_stopped()
+        self.assertEqual(self.store.meta('playing_recording','missing'),'')
+        self.assertEqual(self.store.meta('playback_status'),'Stopped')
+
+    def test_transient_read_reopens_once_without_using_profile_default(self):
+        self.store.set_meta('viewer','restricted')
+        for name in ('SQLITE_IOERR_SHORT_READ','SQLITE_IOERR_SHMOPEN'):
+            fault=sqlite3.OperationalError('disk I/O error');fault.sqlite_errorname=name
+            connection=self.store.connect()
+            with patch.object(self.store,'connect',side_effect=[fault,connection]) as access:
+                self.assertEqual(self.store.meta('viewer','default'),'restricted')
+                self.assertEqual(access.call_count,2)
+
+    def test_persistent_errors_fail_closed_and_commands_are_never_replayed(self):
+        for name in ('SQLITE_IOERR_SHORT_READ','SQLITE_IOERR','SQLITE_CORRUPT','SQLITE_FULL','SQLITE_READONLY'):
+            fault=sqlite3.OperationalError('disk I/O error');fault.sqlite_errorname=name
+            with patch.object(self.store,'connect',side_effect=fault) as access:
+                with self.assertRaises(sqlite3.OperationalError):self.store.meta('viewer','default')
+                self.assertEqual(access.call_count,2 if name=='SQLITE_IOERR_SHORT_READ' else 1)
+            with patch.object(self.store,'connect',side_effect=fault) as access:
+                with self.assertRaises(sqlite3.OperationalError):self.store.command('record-now','1')
+                self.assertEqual(access.call_count,1)
+
+    def test_cleanup_does_not_mask_commit_error_or_replay_a_write(self):
+        db=Mock();original=sqlite3.OperationalError('commit failed')
+        db.commit.side_effect=original
+        db.rollback.side_effect=sqlite3.OperationalError('rollback failed')
+        db.close.side_effect=sqlite3.OperationalError('close failed')
+        with patch('sqlite3.connect',return_value=db) as connect:
+            with self.assertRaises(sqlite3.OperationalError) as caught:self.store.confirm_stopped()
+            self.assertIs(caught.exception,original)
+            connect.assert_called_once();db.execute.assert_called_once()
+            db.commit.assert_called_once();db.rollback.assert_called_once();db.close.assert_called_once()
 
     def test_concurrent_first_boot_schema_is_serialized(self):
         path=Path(self.temp.name)/'fresh-profile'

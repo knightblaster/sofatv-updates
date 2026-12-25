@@ -35,6 +35,33 @@ def publish_ui(command):
     return True
 
 
+
+def valid_ui_identity(generation,window):
+    return (isinstance(generation,str) and generation.isascii() and generation.isdecimal() and 1<=len(generation)<=20
+            and isinstance(window,str) and window.isascii() and window.isdecimal() and 1<=len(window)<=5 and 13000<=int(window)<=13099)
+
+
+def publish_ready_ui(command,generation,window):
+    """Emit only to this ready owner; False never starts another interpreter.
+
+    A retained intent has its own original TTL in RemoteCommands. Its delivery
+    envelope needs a fresh timestamp after any intervening modal-close marker.
+    """
+    if command not in REMOTE_UI_COMMANDS or not valid_ui_identity(generation,window):return False
+    import xbmc
+    if not xbmc.getInfoLabel('Window(10000).Property(sofatv.running)'):return False
+    if xbmc.getInfoLabel('Window(10000).Property(sofatv.ui.generation)')!=generation:return False
+    if xbmc.getInfoLabel('Window(10000).Property(sofatv.window)')!=window:return False
+    if xbmc.getInfoLabel('Window(10000).Property(sofatv.ui.initializing)'):return False
+    if xbmc.getInfoLabel('Window(10000).Property(sofatv.ui.ready)')!='true':return False
+    # Recheck the transition marker after ready: onInit publishes it before
+    # clearing ready, so the previous epoch's true cannot release this intent.
+    if xbmc.getInfoLabel('Window(10000).Property(sofatv.ui.initializing)'):return False
+    import time
+    data=command+'|'+generation+'|'+str(time.monotonic_ns())
+    xbmc.executebuiltin('NotifyAll(SofaTV,SofaTV.OpenUI,{"request":"'+data+'"})')
+    return True
+
 def publish(command):
     """Forward old RunScript keymaps without loading another storage graph."""
     if command not in COMMANDS:return False

@@ -11,13 +11,14 @@ from unittest.mock import Mock
 ROOT=Path(__file__).resolve().parents[1]
 SKIN=ROOT/'addons/script.sofatv/resources/skins/Default'
 sys.path.insert(0,str(ROOT/'addons/script.sofatv'))
-from resources.lib.ui_models import playback_view,recording_progress
+from resources.lib.ui_models import playback_view,recording_progress,local_art
 from resources.lib.ui_window import ControlCache,home_action
 SOURCE=ROOT/'addons/script.sofatv/resources/lib/ui_screens.py'
 
 def controller(name,scope):
  scope.setdefault('ControlCache',ControlCache)
  scope.setdefault('home_action',home_action)
+ scope.setdefault('local_art',local_art)
  node=next(n for n in ast.parse(SOURCE.read_text()).body if getattr(n,'name',None)==name)
  exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),str(SOURCE),'exec'),scope)
  return scope[name]
@@ -58,7 +59,7 @@ class ZeroProgressControllerTests(unittest.TestCase):
   for percent in (0,40,100):
    with self.subTest(percent=percent):
     row={'id':'a'*32,'title':'Test recording','state':'complete','available':True,'event_start':100,'position':percent,'total':100,'duration':100}
-    window=object.__new__(cls);window.view='recorded';window.selected=lambda:row
+    window=object.__new__(cls);window.view='recorded';window.selected=lambda paint=False:row
     controls=defaultdict(Mock);window.getControl=lambda ident:controls[ident]
     window.details()
     self.assertEqual(controls[307].setVisible.call_args.args,(percent>0,))

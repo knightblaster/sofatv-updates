@@ -29,6 +29,21 @@ def load(names,namespace):
 
 
 class ModalLifetimes(unittest.TestCase):
+    def test_controls_returns_only_native_close_scalar_after_releasing_owned_frame(self):
+        references=[];observers=[];properties={}
+        class Window:
+            def __init__(self,*args,**kwargs):self.ready=False;references.append(weakref.ref(self))
+            def doModal(self):self.native_closed_ns=123_456
+        class Monitor:
+            def __init__(self):observers.append(self)
+        home=types.SimpleNamespace(setProperty=lambda key,value:properties.__setitem__(key,value),clearProperty=lambda key:properties.pop(key,None))
+        scope={'ROOT':ROOT,'PlaybackControls':Window,'xbmc':types.SimpleNamespace(Monitor=Monitor),
+               'xbmcgui':types.SimpleNamespace(Window=lambda ident:home)}
+        show=load({'_ScreenRefresh','show_controls'},scope)['show_controls']
+        self.assertEqual(show(object()),123_456)
+        self.assertTrue(all(reference() is None for reference in references))
+        self.assertTrue(all(observer.window is None for observer in observers));self.assertFalse(MODALS.stack)
+        self.assertNotIn('sofatv.playback-overlay',properties)
     def test_all_modal_refreshes_detach_and_release_on_return_or_error(self):
         for name in ('show_controls','show_guide','show_library','show_programme','choose','confirm'):
             for fails in (False,True):

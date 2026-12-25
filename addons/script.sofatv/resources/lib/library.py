@@ -1,11 +1,15 @@
 """Recording inventory, resume state and conservative local storage management."""
 import json
+import copy
 import math
 from pathlib import Path
 import re
 import shutil
 import time
 
+from .recording_art import RecordingArtwork
+from .experience import Experience
+from .profiles import restrictions as profile_restrictions
 from .recording import Timers, RecordingError, ACTIVE, RESERVE_BYTES, SEGMENT_SECONDS, probe_transport_duration, account_id
 
 FINAL=('complete','partial','cancelled','failed','missed')
@@ -13,17 +17,62 @@ FINAL=('complete','partial','cancelled','failed','missed')
 
 class Library:
     def __init__(self, store, timers=None, cloud=None):
-        self.store=store;self.timers=timers or Timers(store);self.cloud=cloud
+        self.store=store;self.timers=timers or Timers(store);self.cloud=cloud;self.experience=Experience(store);self.artwork=RecordingArtwork(store,self.timers)
         with store.connect() as db:
             db.executescript('''CREATE TABLE IF NOT EXISTS recording_library(
                 id TEXT PRIMARY KEY,position REAL DEFAULT 0,total REAL DEFAULT 0,
                 part INTEGER DEFAULT 0,watched INTEGER DEFAULT 0,keep INTEGER DEFAULT 0,
-                local_deleted INTEGER DEFAULT 0,updated INTEGER DEFAULT 0);''')
+                local_deleted INTEGER DEFAULT 0,updated INTEGER DEFAULT 0);
+                CREATE TABLE IF NOT EXISTS recording_profile_state(
+                    account TEXT,id TEXT,part INTEGER DEFAULT 0,watched INTEGER DEFAULT 0,updated INTEGER DEFAULT 0,
+                    PRIMARY KEY(account,id));''')
+
+    def for_profile(self,profile_id):
+        """Pin playback callbacks without constructing another service graph."""
+        result=copy.copy(self);result.experience=copy.copy(self.experience)
+        result.experience.profile_id=str(profile_id)
+        return result
+
+    def _profile_state(self,db):
+        # UI instances follow the active viewer; playback copies retain their
+        # original explicit profile until asynchronous Stop has completed.
+        pinned=self.experience.profile_id
+        if pinned is None:
+            row=db.execute("SELECT value FROM meta WHERE key='active_profile'").fetchone()
+            ident=row[0] if row else 'default'
+        else:ident=str(pinned)
+        profile=db.execute('SELECT id,restrictions FROM household_profiles WHERE id=?',(ident,)).fetchone()
+        if not profile and pinned is not None:raise RecordingError('The playback profile no longer exists.')
+        if not profile:profile=db.execute("SELECT id,restrictions FROM household_profiles WHERE id='default'").fetchone()
+        ident=profile['id'];rule=profile_restrictions(json.loads(profile['restrictions']))
+        who=account_id(self.store.config());scope=who if ident=='default' else who+':'+ident
+        return ident,scope,rule
+
+    @staticmethod
+    def _stamp_sql(value):
+        value='COALESCE('+value+',0)'
+        return '(CASE WHEN '+value+'<1000000000000 THEN '+value+'*1000000000 ELSE '+value+' END)'
 
     def progress(self, ident):
         with self.store.connect() as db:
+            profile,scope,_=self._profile_state(db)
             row=db.execute('SELECT * FROM recording_library WHERE id=?',(ident,)).fetchone()
+            state=db.execute('SELECT part,watched,updated FROM recording_profile_state WHERE account=? AND id=?',(scope,ident)).fetchone()
+            recording=db.execute('SELECT state FROM recordings WHERE id=?',(ident,)).fetchone()
+            media_exists=db.execute("SELECT 1 FROM media_progress WHERE account=? AND id=? AND kind IN ('recording','cloud') LIMIT 1",(scope,ident)).fetchone()
         value=dict(row) if row else {'id':ident,'position':0,'total':0,'part':0,'watched':0,'keep':0,'local_deleted':0,'updated':0}
+        experience=copy.copy(self.experience);experience.profile_id=profile
+        progress=experience.media_progress('recording',ident)
+        has_progress=bool(media_exists)
+        stamp=Experience.progress_stamp(progress['updated'])
+        if has_progress or profile!='default':value.update(progress)
+        if state and Experience.progress_stamp(state['updated'])>=stamp:
+            value.update(part=state['part'],watched=state['watched'])
+        elif has_progress:
+            value['part']=0
+            value['watched']=bool(progress['total'] and progress['position']>=progress['total']*.95 and recording and recording['state'] in FINAL)
+        elif profile!='default':value.update(part=0,watched=0)
+        value['updated']=max(stamp,Experience.progress_stamp(state['updated']) if state else 0)
         value['watched']=bool(value['watched']);value['keep']=bool(value['keep'])
         return value
 
@@ -36,21 +85,27 @@ class Library:
         if not all(math.isfinite(x) and x>=0 for x in (position,total)) or part<0:
             raise RecordingError('The recording playback position is invalid.')
         if total:position=min(position,total)
-        if watched is None:
-            row=self.timers.get(ident)
-            try:files=self.timers.files(row) if row else []
-            except RecordingError:files=[]
-            watched=bool(total and position>=total*.95 and row and row['state'] in FINAL)
         with self.store.connect() as db:
-            self._ensure(db,ident)
-            db.execute('UPDATE recording_library SET position=?,total=?,part=?,watched=?,updated=? WHERE id=?',
-                       (position,total,part,int(bool(watched)),int(time.time()),ident))
-        return self.progress(ident)
+            self._ensure(db,ident);profile,scope,_=self._profile_state(db)
+            if watched is None:
+                row=db.execute('SELECT state FROM recordings WHERE id=?',(ident,)).fetchone()
+                watched=bool(total and position>=total*.95 and row and row['state'] in FINAL)
+            state=db.execute('SELECT updated FROM recording_profile_state WHERE account=? AND id=?',(scope,ident)).fetchone()
+            stamp=Experience._write_media_progress(db,scope,'recording',ident,position,total,after=Experience.progress_stamp(state['updated']) if state else 0)
+            db.execute('INSERT OR REPLACE INTO recording_profile_state VALUES(?,?,?,?,?)',(scope,ident,part,int(bool(watched)),stamp))
+            if profile=='default':
+                db.execute('UPDATE recording_library SET position=?,total=?,part=?,watched=?,updated=? WHERE id=?',(position,total,part,int(bool(watched)),stamp,ident))
+        return self.for_profile(profile).progress(ident)
 
     def set_watched(self, ident, watched):
         with self.store.connect() as db:
-            self._ensure(db,ident);db.execute('UPDATE recording_library SET watched=?,updated=? WHERE id=?',
-                                            (int(bool(watched)),int(time.time()),ident))
+            self._ensure(db,ident);profile,scope,_=self._profile_state(db)
+            state=db.execute('SELECT updated FROM recording_profile_state WHERE account=? AND id=?',(scope,ident)).fetchone()
+            stamp=Experience._next_progress_stamp(db,scope,'recording',ident,after=Experience.progress_stamp(state['updated']) if state else 0)
+            db.execute('INSERT INTO recording_profile_state(account,id,watched,updated) VALUES(?,?,?,?) '
+                       'ON CONFLICT(account,id) DO UPDATE SET watched=excluded.watched,updated=excluded.updated',(scope,ident,int(bool(watched)),stamp))
+            if profile=='default':db.execute('UPDATE recording_library SET watched=?,updated=? WHERE id=?',(int(bool(watched)),stamp,ident))
+            db.execute('INSERT OR REPLACE INTO meta VALUES(?,?)',('revision',str(stamp)))
 
     def set_keep(self, ident, keep):
         with self.store.connect() as db:
@@ -90,7 +145,24 @@ class Library:
         tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         groups={'upcoming':('scheduled',),'recording':('recording','interrupted','cancelling'),
                 'recorded':('complete','partial','cancelled'),'continue':('complete','partial','cancelled'), 'failed':('failed','missed')}
-        joins=' LEFT JOIN recording_library l ON l.id=r.id';params=[]
+        profile,scope,restriction=self._profile_state(db)
+        joins=' LEFT JOIN recording_library l ON l.id=r.id'
+        joins+=" LEFT JOIN media_progress mp ON mp.account=? AND mp.kind='recording' AND mp.id=r.id"
+        joins+=" LEFT JOIN media_progress mc ON mc.account=? AND mc.kind='cloud' AND mc.id=r.id"
+        joins+=' LEFT JOIN recording_profile_state ps ON ps.account=? AND ps.id=r.id'
+        params=[scope,scope,scope]
+        mp_stamp=self._stamp_sql('mp.updated');mc_stamp=self._stamp_sql('mc.updated');ps_stamp=self._stamp_sql('ps.updated')
+        cloud_newer='(mc.id IS NOT NULL AND (mp.id IS NULL OR '+mc_stamp+'>'+mp_stamp+'))'
+        has_progress='(mp.id IS NOT NULL OR mc.id IS NOT NULL)'
+        position='COALESCE(CASE WHEN '+cloud_newer+' THEN mc.position ELSE mp.position END,'+('l.position,' if profile=='default' else '')+'0)'
+        total='COALESCE(CASE WHEN '+cloud_newer+' THEN mc.total ELSE mp.total END,'+('l.total,' if profile=='default' else '')+'0)'
+        progress_stamp='MAX('+mp_stamp+','+mc_stamp+')'
+        if profile=='default':progress_stamp='(CASE WHEN '+has_progress+' THEN '+progress_stamp+' ELSE '+self._stamp_sql('l.updated')+' END)'
+        state_newer='(ps.id IS NOT NULL AND '+ps_stamp+'>='+progress_stamp+')'
+        part='(CASE WHEN '+state_newer+' THEN ps.part WHEN '+has_progress+' THEN 0 ELSE '+('COALESCE(l.part,0)' if profile=='default' else '0')+' END)'
+        inferred='(CASE WHEN '+total+'>0 AND '+position+'>='+total+"*0.95 AND r.state IN ('complete','partial','cancelled','failed','missed') THEN 1 ELSE 0 END)"
+        watched='(CASE WHEN '+state_newer+' THEN ps.watched WHEN '+has_progress+' THEN '+inferred+' ELSE '+('COALESCE(l.watched,0)' if profile=='default' else '0')+' END)'
+        resume_updated='MAX('+progress_stamp+','+ps_stamp+')'
         series="''";is_series='0';group_key="'title:'||r.account||':'||sofatv_fold(r.title)"
         if 'recording_rules' in tables:
             joins+=" LEFT JOIN recording_rules q ON q.id=r.rule_id AND q.account=r.account AND q.kind='series'"
@@ -129,10 +201,28 @@ class Library:
                     ('files','cloud_files'),('good','cloud_good'),('parts','cloud_parts'),('bytes','cloud_bytes'),
                     ('uploaded','uploaded_bytes'),('uploading','cloud_uploading'),('retry','cloud_retry'),('queued','cloud_queued')))
                 verified='(COALESCE(u.parts,0)>0 AND u.files=u.good)'
-        fields="r.*,COALESCE(l.position,0) position,COALESCE(l.total,0) total,COALESCE(l.part,0) part,COALESCE(l.watched,0) watched,COALESCE(l.keep,0) keep,COALESCE(l.local_deleted,0) local_deleted"
+        fields="r.*,"+position+" position,"+total+" total,"+part+" part,"+watched+" watched,COALESCE(l.keep,0) keep,COALESCE(l.local_deleted,0) local_deleted"
         fields+=','+series+' AS series_title,'+episode+' AS episode_id,'+group_key+' AS group_key,'+is_series+' AS series,'+upload_select+','+verified+' AS cloud_verified'
+        fields+=','+resume_updated+' AS resume_updated'
         conditions=['(COALESCE(l.local_deleted,0)=0 OR '+verified+')']
-        if view=='continue':conditions.extend(('COALESCE(l.position,0)>0','COALESCE(l.watched,0)=0'))
+        if view=='continue':conditions.extend((position+'>0',watched+'=0'))
+        restricted=bool(restriction['blocked_channels'] or restriction['blocked_categories'] or restriction['allowed_categories'] or restriction['max_rating']<18 or restriction['block_unrated'])
+        if restricted:
+            who=account_id(self.store.config());conditions.append('r.account=?');params.append(who)
+            allowed=['rc.id=r.channel_id']
+            for key,field,negative in (('blocked_channels','id',True),('blocked_categories','category',True),('allowed_categories','category',False)):
+                values=restriction[key]
+                if values:
+                    allowed.append('rc.'+field+(' NOT IN (' if negative else ' IN (')+','.join('?' for _ in values)+')');params.extend(values)
+            allowed.append("NOT EXISTS (SELECT 1 FROM content_labels pl WHERE pl.account=? AND pl.kind='channel' AND pl.id=rc.id AND ((pl.adult=1 AND ?<18) OR pl.rating>?))")
+            params.extend((who,restriction['max_rating'],restriction['max_rating']))
+            if restriction['block_unrated']:
+                allowed.append("EXISTS (SELECT 1 FROM content_labels pl WHERE pl.account=? AND pl.kind='channel' AND pl.id=rc.id AND pl.rating IS NOT NULL)");params.append(who)
+            conditions.append('EXISTS (SELECT 1 FROM channels rc WHERE '+' AND '.join(allowed)+')')
+            conditions.append("NOT EXISTS (SELECT 1 FROM content_labels rl WHERE rl.account=? AND rl.kind='recording' AND rl.id=r.id AND ((rl.adult=1 AND ?<18) OR rl.rating>?))")
+            params.extend((who,restriction['max_rating'],restriction['max_rating']))
+            if restriction['block_unrated']:
+                conditions.append("EXISTS (SELECT 1 FROM content_labels rl WHERE rl.account=? AND rl.kind='recording' AND rl.id=r.id AND rl.rating IS NOT NULL)");params.append(who)
         states=groups.get(str(view).lower())
         if states:conditions.append('r.state IN ('+','.join('?' for _ in states)+')');params.extend(states)
         search=' '.join(str(search).casefold().split())
@@ -157,8 +247,10 @@ class Library:
         order='ASC' if view in ('upcoming','recording') else 'DESC'
         with self.store.connect() as db:
             sql,args=self._inventory(db,view,search,group_title)
-            rows=[dict(r) for r in db.execute(sql+(' ORDER BY COALESCE(l.updated,0) DESC,r.start DESC' if view=='continue' else ' ORDER BY r.start '+order)+' LIMIT ? OFFSET ?',args+[limit,offset])]
+            rows=[dict(r) for r in db.execute(sql+(' ORDER BY resume_updated DESC,r.start DESC' if view=='continue' else ' ORDER BY r.start '+order)+' LIMIT ? OFFSET ?',args+[limit,offset])]
+            thumbnails=self.artwork.batch_local([row['id'] for row in rows],db=db)
         for row in rows:
+            row['thumbnail']=thumbnails.get(row['id'],'')
             try:files=self.timers.files(row)
             except (RecordingError,OSError):files=[]
             row['watched']=bool(row['watched']);row['keep']=bool(row['keep']);row['cloud_verified']=bool(row['cloud_verified'])

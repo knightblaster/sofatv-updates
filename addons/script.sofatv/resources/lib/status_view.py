@@ -39,8 +39,8 @@ def recovery_cards(meta,capacity,connections,network,cloud_connected,cloud_enabl
     details=['Channels: '+channels+'[CR]Guide: '+guide+'[CR]Playback: '+playback+'[CR]Rules: '+rules+'[CR]pCloud: '+cloud+'[CR]Updates: '+updates,
              channels+'[CR][CR]Guide: '+guide+'[CR][CR]Retry reloads channels and guide in the background. Existing recording entries are kept. If it fails, check the network and your provider account.',
              network_text,drive,cloud_text,
-             updates+'[CR][CR]Signed app updates can wait for idle time and a maintenance window. Playback, active or imminent recordings and cloud work defer installation. OS and firmware maintenance are separate.',
+             updates+'[CR][CR]Signed app updates can wait for idle time and a maintenance window. Playback, active or imminent recordings and cloud work defer installation. Open System updates for signed operating-system maintenance and rollback.',
              rules+'[CR][CR]Guide-based rules need provider schedule information. New-only rules also need usable episode data. Review Upcoming and Rules to see matches or change a timer.',
              'Save a local diagnostic report with account details removed. It includes bounded operational events and current status. Nothing is sent automatically.',
-             'SofaTV 1.5 RC1[CR]Local status and recovery. Internet/provider checks run only when you choose a retry action.']
+             'SofaTV 2.0 RC1[CR]Local status and recovery. Internet/provider checks run only when you choose a retry action.']
     return labels,details

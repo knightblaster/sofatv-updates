@@ -20,13 +20,13 @@ from resources.lib.library import Library
 from resources.lib.experience import Experience
 from resources.lib.ota import Updates
 from resources.lib.network import open_network_settings
-from resources.lib.ui_models import local_art
+from resources.lib.ui_models import local_art,home_layout,HOME_ROW_TITLES,HOME_SHORTCUTS,discovery_rows
 from resources.lib.ui_dialogs import choose, confirm
 from resources.lib.cloud import Cloud
 from resources.lib.status_view import recovery_cards
-from resources.lib.ui_screens import show_guide, show_library, show_programme, show_controls, prompt, error, rpc
+from resources.lib.ui_screens import show_guide, show_library, show_programme, show_controls, PlaybackControls, prompt, error, rpc
 from resources.lib.shortcuts import UI_COMMANDS,REMOTE_UI_COMMANDS
-from resources.lib.ui_window import ControlCache,MODALS,home_action
+from resources.lib.ui_window import ControlCache,MODALS,HomeReturn,home_action
 
 
 def open_store():
@@ -43,18 +43,149 @@ class Television(ControlCache,xbmcgui.WindowXML):
         self._lifecycle=threading.RLock();self._closing=False;self.pending_font=None;self.resume_state=resume_state
         self.generation=str(time.monotonic_ns())
         self.returning_home=False
+        self._home_action_depth=0;self._home_request=None;self._home_native_pending=False;self._guide_return=None
         self.store=open_store();self.experience=Experience(self.store)
         self.group=None;self.only_favourites=False;self.search='';self.offset=0
         self.rows=[];self.groups=[];self.view='home';self.revision='';self.ready=False
         self.home=xbmcgui.Window(10000);self.dashboard={};self.dashboard_focus=1101;self.last_click=None;self.select_pair=None;self.settings_position=(resume_state or {}).get('settings_position',0);self.populating=False
 
     def onInit(self):
-        self.clearControlCache()
-        self.ready=True;self.window_id=xbmcgui.getCurrentWindowId();self.home.setProperty('sofatv.window',str(self.window_id))
-        self.home.setProperty('sofatv.ui.generation',getattr(self,'generation',''))
-        self.apply_preferences();self.populate_groups();self.populate_channels()
-        self.setFocusId(405 if self.resume_state else self.home_focus())
-        if not getattr(self,'returning_home',False):self.home.setProperty('sofatv.ui.ready','true')
+        # Native onInit can pump Monitor callbacks while controls are being
+        # created. Serialize it with actions and defer a reentrant refresh.
+        with self._lifecycle:
+            if getattr(self,'_initializing',False):return
+            self._initializing=True;self._pending_refresh=False
+            self.home.setProperty('sofatv.ui.initializing',getattr(self,'generation',''))
+            self.home.clearProperty('sofatv.ui.ready')
+            try:
+                self.clearControlCache()
+                self.ready=True;self.window_id=xbmcgui.getCurrentWindowId();self.home.setProperty('sofatv.window',str(self.window_id))
+                self.home.setProperty('sofatv.ui.generation',getattr(self,'generation',''))
+                self.apply_preferences();self.populate_groups();self.populate_channels()
+                if self._pending_refresh:
+                    self._pending_refresh=False;self.populate_groups();self.populate_channels()
+                invoking=self._guide_return_focus()
+                self.setFocusId(invoking if invoking is not None else (405 if self.resume_state else self.home_focus()))
+                if not getattr(self,'returning_home',False):self.home.setProperty('sofatv.ui.ready','true')
+            except BaseException:
+                self.ready=False;self._cancel_home_completion()
+                raise
+            finally:
+                self._initializing=False;self.home.clearProperty('sofatv.ui.initializing')
+            # Activation is asynchronous. Only this actual native initialization
+            # can finish a Home return that had to activate the root window.
+            if getattr(self,'_home_native_pending',False):
+                self._home_native_pending=False;self._complete_home()
+
+    def _show_guide(self,channel_id=None):
+        # Keep only scalars for this owned call. A Guide may stay open for hours;
+        # its exact lexical frame, rather than a timeout, bounds the return scope.
+        request=None
+        with self._lifecycle:
+            scope=(self.generation,MODALS.home_epoch,self.window_id,self.view)
+            if (self.ready and not any(getattr(self,key,False) for key in ('_closing','_initializing','returning_home','pending_font','resume_state'))
+                    and not getattr(self,'_home_request',None) and self.store.config() and not self.getProperty('sofatv.setup')
+                    and xbmcgui.getCurrentWindowId()==self.window_id and xbmcgui.getCurrentWindowDialogId() in (0,9999)):
+                try:ident=self.getFocusId()
+                except (RuntimeError,SystemError):ident=None
+                if (type(ident) is int and (ident in (100,200) or 400<=ident<=421 or 1100<=ident<=1103)
+                        and xbmcgui.getCurrentWindowId()==scope[2] and xbmcgui.getCurrentWindowDialogId() in (0,9999)
+                        and scope==(self.generation,MODALS.home_epoch,self.window_id,self.view) and self.ready
+                        and not any(getattr(self,key,False) for key in ('_closing','_initializing','returning_home','pending_font','resume_state'))
+                        and not getattr(self,'_home_request',None)):
+                    request=scope+(ident,)
+                    self._guide_return=request
+        try:show_guide(self.store,channel_id)
+        finally:
+            with self._lifecycle:
+                if getattr(self,'_guide_return',None) is request:self._guide_return=None
+
+    def _guide_return_focus(self):
+        request=getattr(self,'_guide_return',None);self._guide_return=None
+        if not isinstance(request,tuple) or len(request)!=5:return None
+        generation,epoch,native,view,ident=request
+        if (generation!=self.generation or type(epoch) is not int or epoch!=MODALS.home_epoch
+                or type(native) is not int or native!=self.window_id or view!=self.view
+                or type(ident) is not int or not (ident in (100,200) or 400<=ident<=421 or 1100<=ident<=1103)
+                or not self.ready or any(getattr(self,key,False) for key in ('_closing','returning_home','pending_font','resume_state'))
+                or getattr(self,'_home_request',None) or not self.store.config() or self.getProperty('sofatv.setup')
+                or self.home.getProperty('sofatv.ui.generation')!=generation
+                or self.home.getProperty('sofatv.window')!=str(native)
+                or xbmcgui.getCurrentWindowId()!=native or xbmcgui.getCurrentWindowDialogId() not in (0,9999)
+                or not xbmc.getCondVisibility('Control.IsVisible('+str(ident)+')')
+                or not xbmc.getCondVisibility('Control.IsEnabled('+str(ident)+')')):return None
+        # Recheck native foreground after the visibility queries, then scalar
+        # scope after those native reads: either may dispatch a queued callback.
+        if xbmcgui.getCurrentWindowId()!=native or xbmcgui.getCurrentWindowDialogId() not in (0,9999):return None
+        if (generation!=self.generation or epoch!=MODALS.home_epoch or native!=self.window_id or view!=self.view
+                or not self.ready or any(getattr(self,key,False) for key in ('_closing','returning_home','pending_font','resume_state'))
+                or getattr(self,'_home_request',None)):return None
+        return ident
+
+    def _enter_home_action(self):
+        with self._lifecycle:
+            depth=getattr(self,'_home_action_depth',0)
+            if depth>=16:raise RuntimeError('Too many nested SofaTV actions')
+            self._home_action_depth=depth+1
+
+    def _leave_home_action(self,failed=False):
+        with self._lifecycle:
+            self._home_action_depth=max(0,getattr(self,'_home_action_depth',0)-1)
+            if failed:self._cancel_home_completion()
+            if not self._home_action_depth:MODALS.complete()
+
+    def _home_request_valid(self):
+        request=getattr(self,'_home_request',None)
+        return (isinstance(request,tuple) and len(request)==2 and request[0]==self.generation
+            and type(request[1]) is int and 0<=time.monotonic_ns()-request[1]<=5_000_000_000
+            and self.ready and not self._closing
+            and self.home.getProperty('sofatv.ui.generation')==self.generation
+            and self.home.getProperty('sofatv.window')==str(self.window_id))
+
+    def _cancel_home_completion(self):
+        self._home_request=None;self._home_native_pending=False;self.returning_home=False;self._guide_return=None
+        MODALS.cancel(getattr(self,'generation',''))
+        if self.home.getProperty('sofatv.ui.generation')==getattr(self,'generation',None):
+            self.home.clearProperty('sofatv.ui.home_complete')
+            if self.ready and not self._closing and not getattr(self,'_initializing',False):self.home.setProperty('sofatv.ui.ready','true')
+
+    def _complete_home(self):
+        if getattr(self,'_home_request',None) is None:return False
+        if not self._home_request_valid():self._cancel_home_completion();return False
+        if (not self.returning_home or self._home_native_pending or self._initializing or self._home_action_depth
+                or MODALS.stack or MODALS.pending or MODALS.opening_home or MODALS.closing):return False
+        focused=self.getFocusId()
+        if (xbmcgui.getCurrentWindowId()!=self.window_id or xbmcgui.getCurrentWindowDialogId() not in (0,9999)
+                or self.view!='home' or focused!=self.home_focus()):return False
+        if focused in (1100,1101,1102,1103):self.dashboard_focus=focused
+        generation,sent=self._home_request;epoch=MODALS.home_epoch;selection_scope=self._selectionScope()
+        # Models rebuilt while Home was pending intentionally rejected action
+        # selection. Repaint only that matching model before acknowledging Home;
+        # keep returning_home set so actions remain blocked throughout painting.
+        self._enter_home_action()
+        self._home_completion_paint=(generation,sent,epoch,self.window_id)
+        try:self.update_details()
+        except BaseException:
+            self._cancel_home_completion();raise
+        finally:
+            self._home_completion_paint=None
+            self._leave_home_action()
+        if self._home_request!=(generation,sent) or self.generation!=generation:return False
+        if not self._home_request_valid():self._cancel_home_completion();return False
+        self.home.setProperty('sofatv.ui.ready','true')
+        if (self._home_native_pending or self._initializing or self._home_action_depth
+                or MODALS.stack or MODALS.pending or MODALS.opening_home or MODALS.closing
+                or self.view!='home' or self.getFocusId()!=self.home_focus()
+                or xbmcgui.getCurrentWindowId()!=self.window_id or xbmcgui.getCurrentWindowDialogId() not in (0,9999)):return False
+        if (self.home.getProperty('sofatv.ui.generation')!=generation
+                or self.home.getProperty('sofatv.window')!=str(self.window_id)):return False
+        # GUI calls above may pump a newer Home, retirement or owner replacement.
+        if (self._home_request!=(generation,sent) or self.generation!=generation or MODALS.home_epoch!=epoch
+                or not self.ready or self._closing or not self.returning_home or self._selectionScope()!=selection_scope):return False
+        self._home_request=None;self.returning_home=False
+        # This is last: no focus/model/native work may follow the receipt.
+        self.home.setProperty('sofatv.ui.home_complete',generation+'|'+str(sent))
+        return True
 
     def home_focus(self):
         if self.store.config():return 1101 if self.store.count() else 405
@@ -67,6 +198,8 @@ class Television(ControlCache,xbmcgui.WindowXML):
         with self._lifecycle:
             if self._closing:return
             self._closing=True;self.ready=False
+            self._cancel_home_completion()
+            self.home.clearProperty('sofatv.ui.initializing')
             MODALS.cancel(getattr(self,'generation',''))
             self.home.clearProperty('sofatv.window');self.home.clearProperty('sofatv.ui.ready')
             self.home.clearProperty('sofatv.ui.generation')
@@ -79,49 +212,74 @@ class Television(ControlCache,xbmcgui.WindowXML):
     def populate_groups(self):
         if not self.ready:return
         self.groups=[{'id':None,'name':'All channels'},{'id':'__favourites','name':'Favourites'}]+self.experience.categories()
-        control=self.getControl(200);control.reset();control.addItems([xbmcgui.ListItem(label=g['name']) for g in self.groups])
-        control.selectItem(next((i for i,g in enumerate(self.groups) if g['id']==self.group),0))
+        control=self.getControl(200);self.setListItems(200,[xbmcgui.ListItem(label=g['name']) for g in self.groups])
+        self.selectListItem(200,next((i for i,g in enumerate(self.groups) if g['id']==self.group),0))
 
     def dashboard_item(self,row):
         kind=row.get('kind','channel')
-        if kind in ('recording','timer'):
+        if kind in ('recording','timer','cloud','vod','series','episode','provider'):
             title=row['title'];subtitle=row.get('channel_name','')
             if kind=='timer':subtitle=time.strftime('%a %H:%M',time.localtime(row['event_start']))+' · '+subtitle
-            else:subtitle='Resume · '+subtitle
-            number='PLAY' if kind=='recording' else 'REC'
+            elif kind=='recording':subtitle='Resume · '+subtitle
+            else:subtitle={'cloud':'Cloud recording','vod':'Provider movie','series':'Provider series','episode':'Provider episode','provider':'Provider title'}[kind]
+            number='REC' if kind=='timer' else 'PLAY'
         elif kind=='empty':title=row['name'];subtitle=row['subtitle'];number='+'
         else:
-            programme=self.store.programmes(row.get('epg_id',''),limit=1)
-            title=row['name'];subtitle=(('Next: ' if programme[0]['start']>time.time() else '')+programme[0]['title']) if programme else 'Live television · no guide supplied'
+            programme=getattr(self,'dashboard_programmes',{}).get(str(row.get('epg_id','')))
+            title=row['name'];subtitle=(('Next: ' if programme['start']>time.time() else '')+programme['title']) if programme else 'Live television · no guide supplied'
             number=str(row['num']).zfill(2)
-        item=xbmcgui.ListItem(label=title,label2=subtitle)
-        item.setProperty('number',number)
-        if local_art(row.get('icon')):item.setArt({'icon':row['icon'],'thumb':row['icon']})
+        item=xbmcgui.ListItem(label=title,label2=subtitle);item.setProperty('number',number)
+        art=local_art(row.get('thumbnail')) or local_art(row.get('icon'))
+        if art:item.setArt({'icon':art,'thumb':art})
         return item
 
     def populate_dashboard(self):
-        library=Library(self.store,Timers(self.store))
-        continuing=[dict(r,kind='recording') for r in library.items('continue',limit=20)]
+        library=Library(self.store,Timers(self.store));layout=home_layout(self.experience.prefs())
+        continuing=[dict(r,kind='recording') for r in library.items('continue',limit=20) if self.experience.allow_play('recording',r['id'])]
         favourites=self.experience.channels(favourite=True,limit=24)
         preferred=favourites or self.experience.recent(limit=24)
         live=self.experience.channels(limit=24)
-        upcoming=[dict(r,kind='timer') for r in library.items('upcoming',limit=20)]
-        self.getControl(1201).setLabel('Favourite channels' if favourites else 'Recently watched')
-        values={1100:continuing,1101:[dict(r,kind='channel') for r in preferred],1102:[dict(r,kind='channel') for r in live],1103:upcoming}
-        empty={1100:('Nothing to resume yet','Your recordings will appear here.','library'),
-               1101:('Choose your favourites','Watch a channel, then add it to favourites.','live'),
-               1102:('Your channels are on the way','Refresh channels or check your provider.','refresh'),
-               1103:('Plan your next watch','Choose a programme in Guide to record.','guide')}
-        previous=self.dashboard;self.dashboard={}
-        for ident,rows in values.items():
+        upcoming=[dict(r,kind='timer') for r in library.items('upcoming',limit=20) if self.experience.allow_play('recording',r['id'])]
+        saved=[]
+        if 'watchlist' in layout['rows']:
+            for row in self.experience.watchlist()[:24]:
+                row=dict(row)
+                if row['kind']=='channel':
+                    channel=self.experience.channel(row['id'])
+                    if channel:saved.append(dict(channel,kind='channel'))
+                else:saved.append(row)
+        source={'continue':continuing,'favourites':[dict(r,kind='channel') for r in preferred],
+                'live':[dict(r,kind='channel') for r in live],'upcoming':upcoming,'watchlist':saved}
+        # One guide query for the entire home canvas, rather than a read per tile.
+        ids=list({str(r.get('epg_id')) for rows in source.values() for r in rows if r.get('epg_id')})
+        self.dashboard_programmes={}
+        if ids:
+            with self.store.connect() as db:
+                for p in db.execute('SELECT * FROM programmes WHERE channel IN ('+','.join('?' for _ in ids)+') AND stop>? AND start<? ORDER BY start LIMIT 2000',ids+[int(time.time()),int(time.time())+86400]):
+                    if p['channel'] not in self.dashboard_programmes:self.dashboard_programmes[p['channel']]=dict(p)
+        empty={'continue':('Nothing to resume yet','Your recordings will appear here.','library'),
+               'favourites':('Choose your favourites','Watch a channel, then add it to favourites.','live'),
+               'live':('Your channels are on the way','Refresh channels or check your provider.','refresh'),
+               'upcoming':('Plan your next watch','Choose a programme in Guide to record.','guide'),
+               'watchlist':('Save your next watch','Open Details, then add to your watchlist.','watchlist')}
+        previous=self.dashboard;positions=self.paintPositions({ident:len(previous.get(ident,[])) for ident in (1100,1101,1102,1103)});self.dashboard={}
+        for slot,key in enumerate(layout['rows']):
+            ident=1100+slot;rows=source[key]
+            title=HOME_ROW_TITLES[key]
+            if key=='favourites' and not favourites:title='Recently watched'
+            self.getControl(1200+slot).setLabel(title)
             if not rows:
-                title,subtitle,action=empty[ident];rows=[{'id':'empty-'+str(ident),'kind':'empty','name':title,'subtitle':subtitle,'action':action}]
-            self.dashboard[ident]=rows;control=self.getControl(ident);position=control.getSelectedPosition()
+                name,subtitle,action=empty[key];rows=[{'id':'empty-'+str(ident),'kind':'empty','name':name,'subtitle':subtitle,'action':action}]
+            self.dashboard[ident]=rows;control=self.getControl(ident);position=positions.get(ident,-1)
             old=previous.get(ident,[]);selected=old[position]['id'] if 0<=position<len(old) else None
             position=next((i for i,row in enumerate(rows) if row['id']==selected),max(0,min(position,len(rows)-1)))
-            control.reset();control.addItems([self.dashboard_item(row) for row in rows]);control.selectItem(position)
-        self.getControl(1250).setLabel('Welcome home')
-        self.getControl(1251).setLabel('Your channels and recordings, together.')
+            self.setListItems(ident,[self.dashboard_item(row) for row in rows]);self.selectListItem(ident,position)
+        self.shortcut_actions=dict(zip((412,401,403,409,404),layout['shortcuts']))
+        for ident,key in self.shortcut_actions.items():self.getControl(ident).setLabel(HOME_SHORTCUTS[key])
+        from resources.lib.profiles import Profiles
+        profile=Profiles(self.store).active()
+        self.getControl(1250).setLabel('Welcome home, '+profile['name'] if profile['id']!='default' else 'Welcome home')
+        self.getControl(1251).setLabel('Your channels and recordings, together.  ·  Your TV to arrange your home')
         self.update_details()
 
     def populate_channels(self):
@@ -139,15 +297,17 @@ class Television(ControlCache,xbmcgui.WindowXML):
         if self.view=='home':
             self.populate_dashboard();return
         if self.view=='search':
-            result=self.experience.search(self.search,limit=120) if self.search else {'channels':[],'programmes':[],'recordings':[]}
-            self.rows=[dict(c,kind='channel') for c in result['channels']]
-            for p in result['programmes']:
-                channel=self.store.channel(p.get('channel_id',''))
-                if channel:
-                    channel['name']=p.get('channel_name',channel['name']);channel['epg_id']=p.get('channel',channel.get('epg_id',''))
-                    self.rows.append(dict(channel,kind='programme',programme=p))
-            self.rows.extend(dict(r,kind='recording') for r in result['recordings'])
-            title='Search: '+self.search if self.search else 'Search';subtitle='Channels, programmes and recordings'
+            result=self.experience.search(self.search,limit=120) if self.search else {}
+            if self.search:
+                values=result.get('provider',[])
+                for kind in ('vod','series','episode'):result[kind]=[r for r in values if r.get('kind')==kind]
+            self.rows=[]
+            for row in discovery_rows(result):
+                if row['kind']=='programme':
+                    channel=self.experience.channel(row.get('channel_id',''))
+                    if channel:self.rows.append(dict(channel,kind='programme',programme=row,result_key=row['result_key']))
+                elif row['kind']=='channel' or self.experience.allow_play('provider' if row['kind'] in ('vod','series','episode') else row['kind'],row.get('media_id',row['id'])):self.rows.append(row)
+            title='Search: '+self.search if self.search else 'Search';subtitle='Channels · programmes · USB & cloud recordings · movies · series'+(' · Narrow your search for more' if result.get('truncated') else '')
         else:
             channels=self.experience.channels(self.group,self.only_favourites,self.search,self.offset,251)
             self.has_more=len(channels)>250;self.rows=[dict(c,kind='channel') for c in channels[:250]]
@@ -155,8 +315,8 @@ class Television(ControlCache,xbmcgui.WindowXML):
         items=[]
         for row in self.rows:
             kind=row.get('kind','channel')
-            if kind=='recording':
-                label=row['title'];sub='Continue recording · '+row.get('channel_name','');number='PLAY';star=''
+            if kind in ('recording','cloud','vod','series','episode'):
+                label=row['title'];sub={'recording':'USB recording','cloud':'Cloud recording','vod':'Provider movie','series':'Provider series','episode':'Provider episode','provider':'Provider title'}[kind]+' · '+row.get('channel_name','');number='PLAY';star=''
             else:
                 p=row.get('programme')
                 if not p:
@@ -169,8 +329,8 @@ class Television(ControlCache,xbmcgui.WindowXML):
             item.setProperty('number',number);item.setProperty('star',star);items.append(item)
         if self.view=='live' and self.offset:items.append(xbmcgui.ListItem(label='← Previous channels'))
         if self.has_more:items.append(xbmcgui.ListItem(label='More channels →'))
-        control=self.getControl(100);control.reset();control.addItems(items)
-        if old:control.selectItem(next((i for i,r in enumerate(self.rows) if r['id']==old['id'] and r.get('kind')==old.get('kind')),0))
+        control=self.getControl(100);self.setListItems(100,items)
+        if old:self.selectListItem(100,next((i for i,r in enumerate(self.rows) if r['id']==old['id'] and r.get('kind')==old.get('kind')),0))
         self.getControl(301).setLabel(title);self.getControl(302).setLabel(subtitle)
         self.getControl(309).setText('Search for a team, programme or channel.' if self.view=='search' and not self.search else
             'No recent channels yet.[CR]Choose All channels on the left, or open Live TV.' if self.view=='home' and self.group in (None,'recent') and configured and not items else
@@ -180,22 +340,22 @@ class Television(ControlCache,xbmcgui.WindowXML):
         self.update_details()
         if was_setup and configured:self.setFocusId(100 if self.rows else 405)
 
-    def selected_row(self):
+    def selected_row(self,paint=False):
         if not self.ready:return None
         if self.view=='home':
-            rows=self.dashboard.get(self.dashboard_focus,[]);pos=self.getControl(self.dashboard_focus).getSelectedPosition()
+            rows=self.dashboard.get(self.dashboard_focus,[]);pos=self.paintPositions({self.dashboard_focus:len(rows)}).get(self.dashboard_focus,-1) if paint else self.selectedPosition(self.dashboard_focus)
             return rows[pos] if 0<=pos<len(rows) else None
         if not self.rows:return None
-        pos=self.getControl(100).getSelectedPosition()
+        pos=self.paintPositions({100:len(self.rows)+int(bool(self.offset))+int(bool(self.has_more))}).get(100,-1) if paint else self.selectedPosition(100)
         return self.rows[pos] if 0<=pos<len(self.rows) else None
 
     def selected(self):
         row=self.selected_row()
-        return row if row and row.get('kind') not in ('recording','timer','empty') else None
+        return row if row and row.get('kind','channel') in ('channel','programme') else None
 
     def update_details(self):
         if not self.ready:return
-        row=self.selected_row()
+        row=self.selected_row(paint=True)
         kind=row.get('kind','channel') if row else ''
         for ident in (417,418):self.getControl(ident).setEnabled(bool(row and kind in ('channel','programme')))
         self.getControl(416).setEnabled(bool(row and kind!='empty'))
@@ -205,7 +365,7 @@ class Television(ControlCache,xbmcgui.WindowXML):
             self.getControl(1204).setLabel(title)
             return
         if not row:self.getControl(303).setLabel('Your next watch');self.getControl(304).setText('Choose something to watch, or browse the Guide.');return
-        if row.get('kind')=='recording':
+        if row.get('kind') in ('recording','cloud','vod','series','episode'):
             self.getControl(303).setLabel(row['title']);self.getControl(304).setText(row.get('channel_name','')+'[CR][CR]'+row.get('message','')+'[CR][CR]OK resumes this recording.');return
         self.getControl(303).setLabel(row['name'])
         programmes=[row['programme']] if row.get('programme') else self.store.programmes(row.get('epg_id',''),limit=2)
@@ -222,16 +382,25 @@ class Television(ControlCache,xbmcgui.WindowXML):
         if row:
             if row.get('kind')=='empty':
                 action=row['action']
-                if action=='guide':show_guide(self.store)
+                if action=='guide':self._show_guide()
                 elif action=='library':show_library(self.store,owner=self)
+                elif action=='watchlist':
+                    from resources.lib.ui_hub import YourTV
+                    YourTV(self).run('watchlist')
                 elif action=='refresh':self.store.command('refresh');xbmcgui.Dialog().notification('SofaTV','Refreshing channels in the background')
                 else:self.view='live';self.group=None;self.populate_groups();self.populate_channels();self.setFocusId(200)
+            elif row.get('kind') in ('cloud','vod','series','episode','provider'):
+                from resources.lib.ui_hub import YourTV
+                YourTV(self).play(row)
             elif row.get('kind')=='timer':show_library(self.store,owner=self,view='upcoming')
             elif row.get('kind')=='recording':self.store.command('play-cloud' if row.get('cloud_verified') and not row.get('available',True) else 'play-recording',json.dumps({'id':row['id'],'resume':True}))
             elif row.get('kind')=='programme':show_programme(self.store,row,row['programme'])
             else:self.store.command('play',row['id'])
         elif self.view=='live':
-            pos=self.getControl(100).getSelectedPosition()-len(self.rows)
+            selected=self.selectedPosition(100)
+            total=len(self.rows)+int(bool(self.offset))+int(bool(self.has_more))
+            if not len(self.rows)<=selected<total:return
+            pos=selected-len(self.rows)
             self.offset=max(0,self.offset-250) if self.offset and pos==0 else self.offset+250;self.populate_channels()
 
     @home_action
@@ -259,8 +428,11 @@ class Television(ControlCache,xbmcgui.WindowXML):
 
     def dispatch_click(self,ident):
         if not self.ready:return
+        defaults={412:'home',401:'live',403:'guide',409:'library',404:'search'}
+        action=getattr(self,'shortcut_actions',{}).get(ident)
+        if ident in defaults and action and action!=defaults[ident]:self.shortcut(action);return
         if ident==200:
-            pos=self.getControl(200).getSelectedPosition()
+            pos=self.selectedPosition(200,focus=200)
             if not 0<=pos<len(self.groups):return
             chosen=self.groups[pos]['id']
             self.only_favourites=chosen=='__favourites';self.group=None if self.only_favourites else chosen
@@ -270,30 +442,53 @@ class Television(ControlCache,xbmcgui.WindowXML):
             self.activate()
         elif ident in (412,401,402):
             self.view='home' if ident==412 else 'live';self.only_favourites=ident==402;self.group=None;self.offset=0;self.search='';self.populate_groups();self.populate_channels();self.setFocusId(self.home_focus() if self.view=='home' else 200)
-        elif ident==403:show_guide(self.store,self.selected()['id'] if self.selected() else None)
+        elif ident==403:self._show_guide(self.selected()['id'] if self.selected() else None)
         elif ident==404:
-            query=prompt(self.search,'Search channels, programmes and recordings')
+            query=prompt(self.search,'Search everything on SofaTV')
             if query is not None:self.search=query;self.view='search';self.populate_channels();self.setFocusId(100 if self.rows else 404)
         elif ident==409:show_library(self.store,self.selected(),owner=self)
         elif ident==410:show_updates(self,Updates(os.environ.get('SOFATV_HELPER_ROOT','/storage/.config/sofatv')))
+        elif ident==419:
+            from resources.lib.ui_hub import YourTV
+            YourTV(self).run()
         elif ident==405:self.settings()
-        elif ident==406:self.store.command('pair');self.setProperty('sofatv.setup','true')
-        elif ident==407:self.clearProperty('sofatv.setup');self.setFocusId(405)
-        elif ident==408:self.remote_setup()
+        elif ident==406:self.store.command('pair-companion' if self.getProperty('sofatv.pair_mode')=='companion' else 'pair');self.setProperty('sofatv.setup','true')
+        elif ident==407:self.clearProperty('sofatv.setup');self.clearProperty('sofatv.pair_mode');self.setFocusId(405)
+        elif ident==408:
+            if self.getProperty('sofatv.pair_mode')=='companion':
+                from resources.lib.ui_hub import YourTV
+                YourTV(self).companion()
+            else:self.remote_setup()
         elif ident==411:self.network_setup()
         elif ident==420:self.setup_checklist()
         elif ident==421:self.status_recovery()
         elif ident==416:
             row=self.selected_row();channel=self.selected()
-            if row and row.get('kind') in ('recording','timer'):show_library(self.store,owner=self,view='upcoming' if row.get('kind')=='timer' else 'recorded')
+            if row and row.get('kind') in ('cloud','vod','series','episode','provider'):
+                from resources.lib.ui_hub import YourTV
+                YourTV(self).media_options(row)
+            elif row and row.get('kind') in ('recording','timer'):show_library(self.store,owner=self,view='upcoming' if row.get('kind')=='timer' else 'recorded')
             elif channel:show_programme(self.store,channel,row.get('programme') if row else None)
         elif ident==417:self.favourite()
         elif ident==418:self.organize()
         if self.ready:self.update_details()
 
+    def shortcut(self,action):
+        if action in ('home','live'):
+            self.view=action;self.only_favourites=False;self.group=None;self.offset=0;self.search=''
+            self.populate_groups();self.populate_channels();self.setFocusId(self.home_focus() if action=='home' else 200)
+        elif action=='guide':self._show_guide()
+        elif action=='library':show_library(self.store,owner=self)
+        elif action=='search':
+            query=prompt(self.search,'Search everything on SofaTV')
+            if query is not None:self.search=query;self.view='search';self.populate_channels();self.setFocusId(100 if self.rows else 404)
+        else:
+            from resources.lib.ui_hub import YourTV
+            YourTV(self).run(action)
+
     def favourite(self):
         channel=self.selected()
-        if channel:self.store.toggle_favourite(channel['id']);self.populate_channels()
+        if channel:self.experience.toggle_favourite(channel['id']);self.populate_channels()
 
     def organize(self):
         channel=self.selected()
@@ -326,7 +521,7 @@ class Television(ControlCache,xbmcgui.WindowXML):
             if pin is None or not self.experience.check_pin(pin):error('Incorrect PIN.');return
         choices=['Wi-Fi / Ethernet','Provider · link with phone','Provider · enter with remote','Refresh channels and guide',
                  'Recording storage and connection budget','pCloud connection','Picture and playback','Accessibility and startup',
-                 'Hidden channels and groups','Settings PIN','Software updates','Backup and recovery','Diagnostics',
+                 'Hidden channels and groups','Household PIN','Software updates','Backup and recovery','Diagnostics',
                  'Advanced display, audio and remote settings','Reboot box','Shut down box','First-run checklist','Status & recovery']
         selected=choose('Settings',choices,preselect=self.settings_position,details=[
             'Connect Ethernet or configure the Pi Wi-Fi. Network setup uses the system controls.',
@@ -338,7 +533,7 @@ class Television(ControlCache,xbmcgui.WindowXML):
             'Choose display output, live pause and playback options.',
             'Larger text, stronger focus and optional last-channel startup.',
             'Restore channels or groups hidden from the normal guide.',
-            'Protect Settings with a local PIN. It is not a per-channel parental lock.',
+            'Protect Settings, profile restrictions and changes out of a restricted profile with a household PIN.',
             'Signed app updates, release channel and optional idle installation.',
             'Save or restore preferences and rules; account logins and video are excluded.',
             'Export a local diagnostic report with account details removed.',
@@ -349,7 +544,7 @@ class Television(ControlCache,xbmcgui.WindowXML):
             'Read cached status, then retry channels, reconnect storage, manage pCloud or check updates.'],description='Choose a setting. Your changes stay on this box.')
         if selected>=0:self.settings_position=selected
         if selected==0:self.network_setup()
-        elif selected==1:self.store.command('pair');self.setProperty('sofatv.setup','true');self.setFocusId(407)
+        elif selected==1:self.clearProperty('sofatv.pair_mode');self.store.command('pair');self.setProperty('sofatv.setup','true');self.setFocusId(407)
         elif selected==2:self.remote_setup()
         elif selected==3:self.store.command('refresh');xbmcgui.Dialog().notification('SofaTV','Refreshing in the background')
         elif selected==4:recording_settings(self.store)
@@ -540,10 +735,11 @@ class Television(ControlCache,xbmcgui.WindowXML):
                 rail=getattr(self,'dashboard_focus',1102)
                 if rail not in (1100,1101,1102,1103):rail=1102
                 self.setFocusId(rail if self.view=='home' else 100);return
-            if ident==4 and self.getFocusId() in (412,401,403,409,404,405):
+            if ident==4 and self.getFocusId() in (412,401,403,409,404,419,405):
                 self.setFocusId(1101 if self.view=='home' else 200);return
             if ident in (10,92):
-                if self.store.config() and self.getProperty('sofatv.setup'):self.clearProperty('sofatv.setup')
+                if self.store.config() and self.getProperty('sofatv.setup'):self.clearProperty('sofatv.setup');self.clearProperty('sofatv.pair_mode')
+                elif self.view!='home':self.shortcut('home');self.setFocusId(412)
                 elif xbmc.Player().isPlayingVideo():xbmc.executebuiltin('ActivateWindow(fullscreenvideo)')
                 else:self.setFocusId(412)
             elif 58<=ident<=67:
@@ -563,20 +759,47 @@ class Television(ControlCache,xbmcgui.WindowXML):
             if not self.ready:return
             if ident in (1100,1101,1102,1103):self.dashboard_focus=ident
             self.update_details()
+            if getattr(self,'_home_request',None) and getattr(self,'returning_home',False):self._complete_home()
 
 
 class HomeRefresh(xbmc.Monitor):
     def __init__(self,window):
         super().__init__();self.window=window;self.ui_busy=False;self.ui_last_sent=0;self.ui_closed_ns=0
+        self.ui_active_controls=None;self.ui_pending_controls=None
+    def detach(self):
+        self.ui_pending_controls=None;self.ui_active_controls=None;self.window=None
     def onNotification(self,sender,method,data):
         window=self.window
-        if window is None:return False
+        if window is None:self.ui_pending_controls=None;return False
         with window._lifecycle:
+            if getattr(window,'_initializing',False):
+                self.ui_pending_controls=None
+                if method=='Other.SofaTV.Refresh':window._pending_refresh=True
+                return False
             if method=='Other.SofaTV.OpenUI':return self.open_ui(window,data)
             if method!='Other.SofaTV.Refresh':return False
-            if window.ready and not getattr(window,'returning_home',False):window.populate_groups();window.populate_channels()
+            if window.ready and not getattr(window,'returning_home',False):
+                # Rebuilding the focused rail can make Kodi choose its XML default.
+                # Preserve only an active Home rail across this background refresh.
+                focused_rail=None;generation=window.generation;home_epoch=MODALS.home_epoch;dashboard_focus=window.dashboard_focus
+                if (window.view=='home' and not getattr(window,'_home_action_depth',0) and xbmcgui.getCurrentWindowId()==window.window_id
+                        and xbmcgui.getCurrentWindowDialogId() in (0,9999)):
+                    try:focused_rail=window.getFocusId()
+                    except (RuntimeError,SystemError):pass
+                    if focused_rail not in (1100,1101,1102,1103):focused_rail=None
+                window.populate_groups();window.populate_channels()
+                if (focused_rail is not None and window.ready and window.view=='home'
+                        and window.generation==generation and MODALS.home_epoch==home_epoch
+                        and window.dashboard_focus==dashboard_focus and not getattr(window,'_home_action_depth',0)
+                        and not any(getattr(window,key,False) for key in ('_closing','_initializing','returning_home'))
+                        and xbmcgui.getCurrentWindowId()==window.window_id
+                        and xbmcgui.getCurrentWindowDialogId() in (0,9999)
+                        and window.dashboard.get(focused_rail)
+                        and xbmc.getCondVisibility('Control.IsVisible('+str(focused_rail)+')')
+                        and xbmc.getCondVisibility('Control.IsEnabled('+str(focused_rail)+')')):
+                    xbmc.executebuiltin('Control.SetFocus('+str(focused_rail)+')', True)
     def open_ui(self,window,data):
-        if not window.ready or not isinstance(data,str) or len(data)>128:return False
+        if not window.ready or getattr(window,'_initializing',False) or not isinstance(data,str) or len(data)>128:return False
         try:payload=json.loads(data)
         except (ValueError,TypeError):return False
         if not isinstance(payload,dict) or set(payload)!={'request'} or not isinstance(payload['request'],str):return False
@@ -587,38 +810,130 @@ class HomeRefresh(xbmc.Monitor):
         command,generation,sent=parts
         if command not in REMOTE_UI_COMMANDS or generation!=window.generation or not generation.isdecimal() or len(generation)>20 or not sent.isdecimal() or len(sent)>20:return False
         sent=int(sent);now=time.monotonic_ns()
-        if sent<=max(self.ui_last_sent,self.ui_closed_ns) or sent>now or now-sent>5_000_000_000:return False
+        if sent<=self.ui_last_sent or (command!='home' and sent<=self.ui_closed_ns) or sent>now or now-sent>5_000_000_000:return False
         self.ui_last_sent=sent
-        if command=='home':return self.return_home(window)
+        if command!='controls':self.ui_pending_controls=None
+        if command=='home':return self.return_home(window,sent=sent)
         if getattr(window,'returning_home',False):return False
-        # doModal pumps pending callbacks, so a second request must never nest.
-        if self.ui_busy or xbmcgui.getCurrentWindowId() not in (window.window_id,12005) or xbmcgui.getCurrentWindowDialogId() not in (0,9999):return False
-        self.ui_busy=True
-        try:
-            action={'controls':show_controls,'guide':show_guide,'recordings':show_library}[command]
-            action(window.store)
-            return True
-        finally:
-            self.ui_closed_ns=time.monotonic_ns();self.ui_busy=False
-            MODALS.complete()
-    def return_home(self,window):
+        # One fresh Controls intent may arrive in Kodi's closing callback drain.
+        # All active/foreign modal requests keep the ordinary rejection behavior.
+        if self.ui_busy:return command=='controls' and self._retain_closing_controls(window,sent,now)
+        if xbmcgui.getCurrentWindowId() not in (window.window_id,12005) or xbmcgui.getCurrentWindowDialogId() not in (0,9999):return False
+        self.ui_pending_controls=None
+        return self._execute_ui(window,command)
+    def _controls_owner_ready(self,window):
+        return (self.window is window and window.ready
+            and not any(getattr(window,key,False) for key in ('_closing','_initializing','returning_home'))
+            and window.home.getProperty('sofatv.running')
+            and window.home.getProperty('sofatv.ui.ready')=='true'
+            and window.home.getProperty('sofatv.ui.generation')==window.generation
+            and window.home.getProperty('sofatv.window')==str(window.window_id))
+    def _retain_closing_controls(self,window,sent,now):
+        active=self.ui_active_controls
+        if (not self._controls_owner_ready(window) or not isinstance(active,tuple) or len(active)!=3
+                or active[0]!=window.generation or active[1]!=MODALS.home_epoch or not MODALS.stack):return False
+        token,child=MODALS.stack[-1];closed=getattr(child,'native_closed_ns',None)
+        if (token not in MODALS.identified or not isinstance(child,PlaybackControls)
+                or not getattr(child,'_closing',False) or getattr(child,'ready',False)
+                or type(closed) is not int or not active[2]<=closed<sent<=now
+                or xbmcgui.getCurrentWindowId()!=12005 or xbmcgui.getCurrentWindowDialogId() not in (0,9999)):return False
+        # Scalars only. Distinct later presses coalesce; duplicate envelopes are
+        # already rejected by ui_last_sent. Never keep a dialog/control/token.
+        self.ui_pending_controls=(window.generation,sent,MODALS.home_epoch)
+        return True
+    def _take_closing_controls(self,window,closed):
+        pending=self.ui_pending_controls;self.ui_pending_controls=None
+        if not isinstance(pending,tuple) or len(pending)!=3:return False
+        generation,sent,epoch=pending;now=time.monotonic_ns()
+        return (self._controls_owner_ready(window) and generation==window.generation and type(sent) is int and type(epoch) is int
+            and epoch==MODALS.home_epoch and sent==self.ui_last_sent and closed<sent<=now and now-sent<=5_000_000_000
+            and not self.ui_busy and not getattr(window,'_home_action_depth',0) and not getattr(window,'_home_request',None)
+            and not MODALS.stack and not MODALS.pending and not MODALS.opening_home and not MODALS.closing
+            and xbmcgui.getCurrentWindowId()==12005 and xbmcgui.getCurrentWindowDialogId() in (0,9999))
+    def _execute_ui(self,window,command):
+        # Iteration keeps successive accepted physical presses at one Python
+        # frame. Each previous doModal/registry/finally lifetime is fully gone.
+        while True:
+            self.ui_busy=True;generation=window.generation;home_epoch=MODALS.home_epoch;opened_ns=time.monotonic_ns();closed_ns=None
+            self.ui_active_controls=(generation,home_epoch,opened_ns) if command=='controls' else None
+            try:
+                action={'controls':show_controls,'guide':show_guide,'recordings':show_library}[command]
+                closed_ns=action(window.store)
+            except HomeReturn:pass
+            except BaseException:
+                self.ui_pending_controls=None;window._cancel_home_completion()
+                raise
+            finally:
+                finished_ns=time.monotonic_ns()
+                # Preserve the prior scalar-close floor and conservative END
+                # floor for Home, retirement, errors or invalid close markers.
+                native_boundary=(command=='controls' and type(closed_ns) is int and opened_ns<=closed_ns<=finished_ns
+                    and self.window is window and window.ready and window.generation==generation and MODALS.home_epoch==home_epoch
+                    and not any(getattr(window,key,False) for key in ('_closing','_initializing','returning_home')))
+                self.ui_closed_ns=closed_ns if native_boundary else finished_ns;self.ui_busy=False;self.ui_active_controls=None
+                if not native_boundary:self.ui_pending_controls=None
+                try:MODALS.complete()
+                except BaseException:self.ui_pending_controls=None;raise
+            if not native_boundary or not self._take_closing_controls(window,closed_ns):return True
+            command='controls'
+    def return_home(self,window,allow_defer=True,sent=None):
         current=xbmcgui.getCurrentWindowId();dialog=xbmcgui.getCurrentWindowDialogId()
-        if dialog not in (0,9999) and not MODALS.owns(dialog):return False
-        if current not in (window.window_id,12005) and not MODALS.owns(current):return False
+        foreign_dialog=dialog not in (0,9999) and not MODALS.owns(dialog)
+        foreign_window=current not in (window.window_id,12005) and not MODALS.owns(current)
+        if foreign_dialog or foreign_window:
+            if allow_defer:
+                accepted=MODALS.defer_opening_home(window.generation,dialog if foreign_dialog else current,self.resume_opening_home,time.monotonic_ns())
+                if accepted:
+                    window._home_request=(window.generation,time.monotonic_ns() if sent is None else sent)
+                    window.home.clearProperty('sofatv.ui.home_complete')
+                return accepted
+            return False
+        window._home_request=(window.generation,time.monotonic_ns() if sent is None else sent)
+        window.home.clearProperty('sofatv.ui.home_complete')
         if getattr(window,'returning_home',False):return True
         window.returning_home=True;window.home.clearProperty('sofatv.ui.ready')
         MODALS.return_home(window.generation,self.finish_home,self.can_finish_home)
         return True
+    def resume_opening_home(self,generation):
+        window=self.window
+        if window is None or not window.ready or window.generation!=generation:return False
+        with window._lifecycle:
+            if getattr(window,'_initializing',False):return False
+            # Ownership is now confirmed, but a different foreground dialog
+            # may have appeared. Re-run every guard without another deferral.
+            request=getattr(window,'_home_request',None)
+            return self.return_home(window,allow_defer=False,sent=request[1] if request else None)
     def can_finish_home(self):
-        return self.window is not None and self.window.ready and not self.ui_busy
+        window=self.window
+        return (window is not None and window.ready and not self.ui_busy
+            and not getattr(window,'_home_action_depth',0) and not getattr(window,'_initializing',False)
+            and not MODALS.opening_home)
     def finish_home(self):
         window=self.window
-        if window is None or not window.ready:return
-        window.returning_home=False
+        if window is None:return
+        if not window._home_request_valid():window._cancel_home_completion();return
+        current=xbmcgui.getCurrentWindowId();dialog=xbmcgui.getCurrentWindowDialogId()
+        if current not in (window.window_id,12005) or dialog not in (0,9999):
+            window._cancel_home_completion();return
         window.resume_state=None
-        window.dispatch_click(412)
-        xbmc.executebuiltin('ActivateWindow('+str(window.window_id)+')')
-        window.home.setProperty('sofatv.ui.ready','true')
+        # A customized shortcut never changes the meaning of the Home remote key.
+        try:
+            if current==window.window_id:
+                # Native focus callbacks can reenter while the models rebuild.
+                # Their old focus must not publish a receipt before this tail.
+                window._enter_home_action()
+                try:
+                    if hasattr(window,'shortcut'):window.shortcut('home')
+                    else:window.dispatch_click(412)
+                finally:window._leave_home_action()
+                window._complete_home()
+            else:
+                window.view='home';window.only_favourites=False;window.group=None;window.offset=0;window.search=''
+                window._home_native_pending=True
+                xbmc.executebuiltin('ActivateWindow('+str(window.window_id)+')')
+        except BaseException:
+            window._cancel_home_completion()
+            raise
 
 
 def show_television(home):
@@ -632,9 +947,11 @@ def show_television(home):
             # doModal can return before the closing onClick callback has unwound.
             # The lock is a barrier for that callback and any in-flight refresh.
             with window._lifecycle:
-                window.ready=False;refresh.window=None
+                window.ready=False;refresh.detach()
+                window._home_request=None;window._home_native_pending=False;window._guide_return=None
                 MODALS.cancel(getattr(window,'generation',''))
-                home.clearProperty('sofatv.ui.generation')
+                if home.getProperty('sofatv.ui.generation')==getattr(window,'generation',None):home.clearProperty('sofatv.ui.home_complete')
+                home.clearProperty('sofatv.ui.generation');home.clearProperty('sofatv.ui.initializing')
                 pending_font=window.pending_font
                 resume_state={'settings_position':window.settings_position}
             del refresh
@@ -662,4 +979,4 @@ def main(argv=None):
     home.setProperty('sofatv.running','true')
     try:show_television(home)
     finally:
-        for key in ('sofatv.running','sofatv.window','sofatv.ui.ready','sofatv.ui.generation'):home.clearProperty(key)
+        for key in ('sofatv.running','sofatv.window','sofatv.ui.ready','sofatv.ui.generation','sofatv.ui.initializing','sofatv.ui.home_complete'):home.clearProperty(key)

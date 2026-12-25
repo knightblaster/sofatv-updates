@@ -15,7 +15,7 @@ from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 
-VERSION = '1.4.92'
+VERSION = '1.99.1'
 MAX_JSON = 32 * 1024 * 1024
 MAX_EPG = 64 * 1024 * 1024
 
@@ -117,11 +117,39 @@ class Store:
         try:
             yield db
             db.commit()
-        except BaseException:
-            db.rollback()
+        except BaseException as error:
+            # Preserve the original extended SQLite error even if cleanup
+            # also encounters a failing device. Never replay the transaction.
+            for cleanup in (db.rollback, db.close):
+                try:
+                    cleanup()
+                except sqlite3.Error as secondary:
+                    if hasattr(error, 'add_note'):
+                        error.add_note('SQLite cleanup: ' + getattr(secondary, 'sqlite_errorname', 'unknown'))
             raise
-        finally:
+        else:
             db.close()
+
+    @contextlib.contextmanager
+    def catalog_session(self):
+        """Keep one idle WAL connection for the lifetime of the service.
+
+        Without it, the last short operation can tear down the WAL and shared
+        memory while the dashboard and service are opening new connections.
+        Materialize the read completely. A retained cursor/transaction would
+        pin a snapshot and prevent checkpoint progress during long playback.
+        No worker or UI callback shares this connection.
+        """
+        with self.connect() as keeper:
+            keeper.execute('PRAGMA query_only=ON')
+            keeper.execute('SELECT key FROM meta LIMIT 1').fetchall()
+            yield
+
+    def confirm_stopped(self):
+        """Publish both fields in one commit after the native player closes."""
+        with self.connect() as db:
+            db.execute("INSERT OR REPLACE INTO meta(key,value) VALUES "
+                       "('playing_recording',''),('playback_status','Stopped')")
 
     def config(self):
         try:
@@ -142,16 +170,25 @@ class Store:
         self.command('refresh')
 
     def meta(self, key, default=''):
-        with self.connect() as db:
-            row = db.execute('SELECT value FROM meta WHERE key=?', (key,)).fetchone()
-        return row['value'] if row else default
+        # Only repeat a side-effect-free read after a short read or failed
+        # shared-memory open. Never assume a profile is unrestricted on error.
+        for attempt in range(2):
+            try:
+                with self.connect() as db:
+                    row = db.execute('SELECT value FROM meta WHERE key=?', (key,)).fetchone()
+                return row['value'] if row else default
+            except sqlite3.OperationalError as exc:
+                if attempt or getattr(exc, 'sqlite_errorname', '') not in (
+                        'SQLITE_IOERR_SHORT_READ', 'SQLITE_IOERR_SHMOPEN'):
+                    raise
+                time.sleep(0.025)
 
     def set_meta(self, key, value):
         with self.connect() as db:
             db.execute('INSERT OR REPLACE INTO meta VALUES(?,?)', (key, str(value)))
 
     def command(self, kind, payload=''):
-        if kind not in ('refresh','play','stop','pair','configure','play-recording','check-update','install-update','rollback-update','pair-cloud','record-now','timeshift-pause','go-live','previous-channel','play-cloud','download-cloud','delete-cloud','refresh-cloud-library','backup-settings','restore-settings','diagnostics','refresh-rules','timeshift-seek','apply-config'):
+        if kind not in ('refresh','play','stop','pair','configure','play-recording','check-update','install-update','rollback-update','pair-cloud','record-now','timeshift-pause','go-live','previous-channel','play-cloud','download-cloud','delete-cloud','refresh-cloud-library','backup-settings','restore-settings','diagnostics','refresh-rules','timeshift-seek','apply-config','pair-companion','pair-household','sync-household','check-system-update','install-system-update','rollback-system-update','play-provider','refresh-provider-library','provider-series','play-catchup','household-pair','household-sync'):
             raise ValueError('Unknown command')
         with self.connect() as db:
             # Switching quickly should replace queued tuning requests, not play each one.
@@ -232,12 +269,8 @@ class Store:
         return dict(row) if row else None
 
     def toggle_favourite(self, channel_id):
-        with self.connect() as db:
-            if db.execute('SELECT 1 FROM favourites WHERE id=?',(channel_id,)).fetchone():
-                db.execute('DELETE FROM favourites WHERE id=?',(channel_id,)); result=False
-            else:
-                db.execute('INSERT INTO favourites VALUES(?)',(channel_id,)); result=True
-        return result
+        from .profiles import Profiles
+        return Profiles(self).toggle_favourite(channel_id)
 
     def programmes(self, epg_id, now=None, limit=8):
         now=int(time.time()) if now is None else now

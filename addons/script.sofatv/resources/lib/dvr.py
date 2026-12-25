@@ -30,7 +30,7 @@ class Rules:
     def add(self, kind, title, config, channel_id='', keyword='', weekdays=None,
             minute=0, duration=3600, before=120, after=900, priority=0, new_only=False):
         if not config:raise RecordingError('Set up the provider account first.')
-        if kind not in ('series','keyword','weekly'):raise RecordingError('Choose series, keyword or weekly recording.')
+        if kind not in ('series','keyword','weekly','team','league'):raise RecordingError('Choose series, keyword, sports or weekly recording.')
         title=clean_text(title,160);keyword=clean_text(keyword,160)
         if not title:raise RecordingError('Enter a recording rule name.')
         weekdays=sorted(set(int(x) for x in (weekdays if weekdays is not None else range(7))))
@@ -39,7 +39,8 @@ class Rules:
                 and weekdays and all(0<=x<=6 for x in weekdays)):
             raise RecordingError('Check the rule days, local time, duration and padding.')
         if kind=='weekly' and not channel_id:raise RecordingError('Choose a channel for a weekly timer.')
-        if kind=='keyword' and not keyword:raise RecordingError('Enter a programme title or description keyword.')
+        if kind in ('keyword','team','league') and not keyword:keyword=title if kind in ('team','league') else ''
+        if kind in ('keyword','team','league') and not keyword:raise RecordingError('Enter a programme title, team or league.')
         if channel_id and not self.store.channel(channel_id):raise RecordingError('That channel is no longer available.')
         options={'channel_id':str(channel_id),'keyword':keyword,'weekdays':weekdays,'minute':minute,
                  'duration':duration,'before':before,'after':after,'priority':max(-100,min(100,priority)),
@@ -82,7 +83,7 @@ class Rules:
                 db.create_function('sofatv_fold',1,normalized,deterministic=True)
                 if rule['channel_id']:where+=' AND c.id=?';args.append(rule['channel_id'])
                 if rule['kind']=='series':where+=' AND sofatv_fold(p.title)=?';args.append(normalized(rule['title']))
-                elif rule['kind']=='keyword':
+                elif rule['kind'] in ('keyword','team','league'):
                     where+=' AND INSTR(sofatv_fold(p.title||\' \'||p.description),?)>0';args.append(normalized(rule['keyword']))
             rows=db.execute('SELECT p.*,'+select+''',c.id AS channel_id,c.name AS channel_name,c.epg_id,c.num
                 FROM programmes p JOIN channels c ON c.epg_id=p.channel'''+join+'''
@@ -115,7 +116,13 @@ class Rules:
             for p in candidates:
                 if rule['channel_id'] and p['channel_id']!=rule['channel_id']:continue
                 if rule['kind']=='series' and normalized(p['title'])!=normalized(rule['title']):continue
-                if rule['kind']=='keyword' and normalized(rule['keyword']) not in normalized(p['title']+' '+p.get('description','')):continue
+                if rule['kind'] in ('keyword','team','league'):
+                    haystack=normalized(p['title']+' '+p.get('description',''))
+                    needle=normalized(rule['keyword'])
+                    if needle not in haystack:continue
+                    if rule['kind'] in ('team','league'):
+                        import re
+                        if not re.search(r'(?<!\w)'+re.escape(needle)+r'(?!\w)',haystack):continue
                 if rule['new_only']:
                     if p.get('is_new') is None or not p.get('episode_id'):
                         pending=True;continue
@@ -129,6 +136,18 @@ class Rules:
                                          (rule['account'],content)).fetchone() if content else None
                 if previous:result['skipped']+=1;continue
                 if duplicate:
+                    if (duplicate['rule_id']==rule['id'] and duplicate['state'] in ('recording','interrupted') and
+                        rule['kind'] in ('team','league') and p['stop']>duplicate['event_stop']):
+                        # Extend only a provider-identified airing, never a guess
+                        # based on a repeated title or an unrelated later match.
+                        try:self.timers.extend(duplicate['id'],p['stop']-duplicate['event_stop'])
+                        except ConflictError:result['conflicts']+=1;conflicted=True
+                        except RecordingError as exc:result['errors']+=1;last_error=str(exc)
+                        else:
+                            with self.store.connect() as db:
+                                db.execute('INSERT OR IGNORE INTO rule_airings VALUES(?,?,?)',(rule['id'],airing,duplicate['id']))
+                            result['rescheduled']+=1
+                        continue
                     if (duplicate['rule_id']==rule['id'] and duplicate['state']=='scheduled' and
                         (duplicate['event_start']!=p['start'] or duplicate['event_stop']!=p['stop'])):
                         try:self.timers.edit(duplicate['id'],start=p['start'],stop=p['stop'],before=rule['before'],after=rule['after'])
@@ -161,6 +180,7 @@ class Rules:
                      last_error if last_error else
                      'New-only is waiting for provider episode/new-airing metadata.' if pending else
                      'Matching airings scheduled; rule continues beyond the current guide.' if matched else
+                     'Waiting for matching programmes in the provider guide. Sports require matching guide text; use padding or Extend when live event status is unavailable.' if rule['kind'] in ('team','league') else
                      'Waiting for matching programmes in the provider guide.')
             if pending:result['metadata_pending']+=1
             with self.store.connect() as db:db.execute('UPDATE recording_rules SET message=? WHERE id=?',(message,rule['id']))

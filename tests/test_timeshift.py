@@ -55,6 +55,32 @@ class TimeshiftTests(unittest.TestCase):
    entries=ts.entries();self.assertEqual(len(entries),2)
    playlist=ts.manifest();self.assertNotIn('part-00000000.ts',playlist);self.assertIn('#EXT-X-MEDIA-SEQUENCE:3',playlist)
   finally:ts.process=None;ts.close()
+ def test_live_metadata_stays_bounded_after_102400_segments_roll_through_the_producer_window(self):
+  from types import SimpleNamespace
+  from unittest.mock import patch
+  from resources.lib.timeshift import MAX_SEGMENTS
+  ts=Timeshift(self.timers,lambda:{'timeshift_minutes':.1,'timeshift_megabytes':128},ffmpeg='/bin/true')
+  ts.directory=self.root/'long-live';ts.directory.mkdir();ts.process=type('Running',(),{'poll':lambda self:None})()
+  real_stat=Path.stat;real_is_file=Path.is_file
+  def segment(path):return path.parent==ts.directory and path.name.startswith('part-')
+  def stat(path,*args,**kwargs):
+   if segment(path):return SimpleNamespace(st_size=188)
+   return real_stat(path,*args,**kwargs)
+  def is_file(path):return True if segment(path) else real_is_file(path)
+  try:
+   with patch.object(Path,'stat',stat),patch.object(Path,'is_file',is_file),patch.object(Path,'is_symlink',return_value=False):
+    for generation in range(25):
+     first=generation*MAX_SEGMENTS;lines=['#EXTM3U']
+     for number in range(first,first+MAX_SEGMENTS):lines.extend(('#EXTINF:3,','part-%08d.ts'%number))
+     (ts.directory/'capture.m3u8').write_text('\n'.join(lines)+'\n')
+     ts.tick()
+     self.assertLessEqual(len(ts._entries_cache),MAX_SEGMENTS)
+     self.assertLessEqual(len(ts._pruned_names),MAX_SEGMENTS)
+     self.assertEqual(len(ts.entries()),2)
+     self.assertIn('part-%08d.ts'%(first+MAX_SEGMENTS-1),ts.manifest())
+     self.assertFalse(ts.replay_active);self.assertEqual(ts.error,'')
+    self.assertEqual(ts.entries()[-1][0].name,'part-00102399.ts')
+  finally:ts.process=None;ts.close()
  @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'),'FFmpeg required')
  def test_actual_single_source_hls_capture_is_playable(self):
   clip=self.root/'fixture.ts'
@@ -83,9 +109,17 @@ class TimeshiftTests(unittest.TestCase):
    result=subprocess.run(['ffprobe','-v','error','-show_entries','stream=codec_name','-of','json',str(path)],check=True,capture_output=True)
    self.assertEqual(json.loads(result.stdout)['streams'][0]['codec_name'],'h264')
    replay=ts.replay(delta_from_live=-1)
-   with urlopen(replay['url']) as response:self.assertIn(b'#EXT-X-ENDLIST',response.read())
-   probe=subprocess.run(['ffprobe','-v','error','-show_entries','format=duration:stream=codec_name','-of','json',replay['url']],check=True,capture_output=True,timeout=10)
-   info=json.loads(probe.stdout);self.assertGreater(float(info['format']['duration']),0)
+   with urlopen(replay['url']) as response:
+    manifest=response.read();self.assertIn(b'#EXT-X-PLAYLIST-TYPE:EVENT',manifest);self.assertNotIn(b'#EXT-X-ENDLIST',manifest)
+   initial_count=manifest.count(b'#EXTINF');deadline=time.monotonic()+3
+   while time.monotonic()<deadline:
+    with urlopen(replay['url']) as response:advanced=response.read()
+    if advanced.count(b'#EXTINF')>initial_count:break
+    time.sleep(.05)
+   self.assertGreater(advanced.count(b'#EXTINF'),initial_count)
+   self.assertIn(manifest.split(b'#EXT-X-MEDIA-SEQUENCE:')[1].splitlines()[0],advanced)
+   probe=subprocess.run(['ffprobe','-v','error','-read_intervals','%+0.5','-show_entries','stream=codec_name','-of','json',replay['url']],check=True,capture_output=True,timeout=10)
+   info=json.loads(probe.stdout);self.assertEqual(info['streams'][0]['codec_name'],'h264')
    subprocess.run(['ffmpeg','-v','error','-ss','0.5','-i',replay['url'],'-t','0.5','-c','copy','-f','null','-'],check=True,capture_output=True,timeout=10)
    self.assertEqual(counter[0],1)
   finally:finish.set();ts.close();server.shutdown();server.server_close()
@@ -97,7 +131,13 @@ class ReplayTests(unittest.TestCase):
   self.prefs={'timeshift_minutes':1,'timeshift_megabytes':128}
   self.ts=Timeshift(self.timers,lambda:self.prefs,ffmpeg='/bin/true')
   self.ts.directory=self.root/'segments';self.ts.directory.mkdir()
-  self.ts.process=type('Running',(),{'poll':lambda self:None})()
+  class Running:
+   done=False
+   def poll(self):return 0 if self.done else None
+   def terminate(self):self.done=True
+   def wait(self,timeout=None):return 0
+   def kill(self):self.done=True
+  self.ts.process=Running()
   self.ts.media.set(self.ts.directory,self.ts.manifest);self.ts.last_progress=time.monotonic()
   self.names=[]
  def tearDown(self):
@@ -111,39 +151,45 @@ class ReplayTests(unittest.TestCase):
   (self.ts.directory/'capture.m3u8').write_text('\n'.join(lines)+'\n')
  def fetch(self,url):
   with urlopen(url,timeout=3) as r:return r.read().decode()
- def test_replay_snapshot_is_immutable_seekable_vod_and_live_url_stays_live(self):
+ def test_replay_event_grows_from_stable_origin_and_live_url_stays_live(self):
   self.add(8)
   result=self.ts.replay(delta_from_live=-6)
   frozen=self.fetch(result['url'])
-  self.assertIn('#EXT-X-ENDLIST',frozen);self.assertIn('#EXT-X-PLAYLIST-TYPE:VOD',frozen)
+  self.assertNotIn('#EXT-X-ENDLIST',frozen);self.assertIn('#EXT-X-PLAYLIST-TYPE:EVENT',frozen)
   self.assertEqual(result['total'],24);self.assertEqual(result['position'],18)
   self.assertNotIn('#EXT-X-ENDLIST',self.fetch(self.ts.media.url()))
   self.add(2)
-  self.assertEqual(self.fetch(result['url']),frozen)
-  # Existing VOD seeking does not create another snapshot or any source process.
+  advanced=self.fetch(result['url'])
+  self.assertNotEqual(advanced,frozen);self.assertIn('part-00000009.ts',advanced)
+  self.assertIn('#EXT-X-MEDIA-SEQUENCE:0',advanced);self.assertEqual(self.ts.replay_total,30)
+  # Existing replay seeking does not create another callback or source process.
   again=self.ts.replay(position=2)
   self.assertEqual(again['url'],result['url']);self.assertEqual(again['position'],2)
-  self.assertEqual(len(self.ts.media.snapshots),1)
- def test_snapshot_pins_files_while_live_tail_prunes_within_time_budget(self):
+  self.assertEqual(len(self.ts.media.playlists),1);self.assertEqual(self.ts.replay_captured_at,0)
+ def test_event_pins_origin_and_finishes_at_time_budget_without_jumping_live(self):
   self.add(20);result=self.ts.replay(delta_from_live=-9)
   protected=set(self.ts.replay_paths);self.assertTrue(protected)
   self.assertLess(result['total'],60) # Space reserved for continuing live video.
   self.add(15);self.ts.tick()
   self.assertTrue(self.ts.replay_active)
+  self.assertTrue(self.ts.replay_pressure);self.assertFalse(self.ts.replay_expired)
   self.assertTrue(all((self.ts.directory/p).exists() for p in protected))
   self.assertLessEqual(sum(e[1] for e in self.ts.entries()),60)
-  self.assertEqual(self.fetch(result['url']).count('#EXTINF'),len(protected))
+  event=self.fetch(result['url']);self.assertIn('#EXT-X-ENDLIST',event)
+  self.assertGreater(event.count('#EXTINF'),len(protected));self.assertIn('Your place is saved',self.ts.replay_status()['message'])
   live=self.ts.manifest();advertised=[l for l in live.splitlines() if l.endswith('.ts')]
   numbers=[int(Path(l).stem.split('-')[1]) for l in advertised]
   self.assertEqual(numbers,list(range(numbers[0],numbers[-1]+1)))
-  self.assertEqual(numbers[-1],34)
- def test_byte_budget_pressure_expires_replay_without_stopping_capture(self):
+  self.assertEqual(numbers[-1],27);self.assertIsNotNone(self.ts.process.poll())
+ def test_byte_budget_pressure_stops_capture_and_keeps_replay_and_position(self):
   self.add(10);result=self.ts.replay(delta_from_live=-6)
   self.add(4,size=40*1024**2);self.ts.tick()
-  self.assertFalse(self.ts.replay_active);self.assertTrue(self.ts.replay_expired)
+  self.assertTrue(self.ts.replay_active);self.assertFalse(self.ts.replay_expired);self.assertTrue(self.ts.replay_pressure)
   self.assertLessEqual(self.ts.last_bytes,128*1024**2)
-  self.assertIsNotNone(self.ts.process)
-  with self.assertRaises(HTTPError):urlopen(result['url'])
+  self.assertIsNotNone(self.ts.process.poll())
+  self.assertIn('#EXT-X-ENDLIST',self.fetch(result['url']))
+  self.assertEqual(self.ts.replay(position=2)['position'],2)
+  self.assertTrue(all((self.ts.directory/p).exists() for p in self.ts.replay_paths))
   self.ts.release_replay();self.assertFalse(self.ts.replay_expired)
  def test_snapshot_rejects_arbitrary_paths_keys_missing_files_and_invalidates_on_directory_change(self):
   self.add(2);base='#EXTM3U\n#EXTINF:3,\n%s\n#EXT-X-ENDLIST\n'
@@ -229,6 +275,17 @@ class SharedRecoveryTests(unittest.TestCase):
     ts.close();server.shutdown();server.server_close()
 
 class MediaLockOrderTests(unittest.TestCase):
+ def test_clearing_event_drops_bound_callback_owner_without_cyclic_collection(self):
+  import weakref
+  class Owner:
+   def manifest(self):return '#EXTM3U\n'
+  with tempfile.TemporaryDirectory() as d:
+   server=MediaServer();server.set(Path(d));owner=Owner();reference=weakref.ref(owner)
+   try:
+    server.event(owner.manifest);del owner;self.assertIsNotNone(reference())
+    server.clear_snapshots();self.assertIsNone(reference());self.assertEqual(server.playlists,{})
+   finally:server.close()
+
  def test_manifest_callback_does_not_hold_media_lock_during_replay_teardown(self):
   with tempfile.TemporaryDirectory() as d:
    entered=threading.Event();release=threading.Event();cleared=threading.Event();timed_out=[]

@@ -15,13 +15,16 @@ HOME=next(n for n in TREE.body if isinstance(n,ast.ClassDef) and n.name=='Televi
 
 
 def controller(clock,modal):
-    methods={'onClick','activate_click','dispatch_click','activate','onAction','onFocus','home_focus'}
+    methods={'onClick','activate_click','dispatch_click','activate','onAction','onFocus','home_focus','_show_guide'}
     cls=ast.ClassDef(name='HomeController',bases=[],keywords=[],decorator_list=[],body=[n for n in HOME.body if isinstance(n,ast.FunctionDef) and n.name in methods])
     namespace={'time':types.SimpleNamespace(monotonic=lambda:clock[0]),'RecordingError':RuntimeError,'home_action':home_action,
-        'error':Mock(),'show_library':modal,'show_guide':modal,'show_programme':modal}
+        'error':Mock(),'show_library':modal,'show_guide':modal,'show_programme':modal,
+        'MODALS':types.SimpleNamespace(home_epoch=0),
+        'xbmcgui':types.SimpleNamespace(getCurrentWindowId=lambda:13000,getCurrentWindowDialogId=lambda:9999)}
     exec(compile(ast.fix_missing_locations(ast.Module(body=[cls],type_ignores=[])),'<production Home activation>','exec'),namespace)
     window=namespace['HomeController']();window.ready=True;window.populating=False;window.view='home'
     window._lifecycle=threading.RLock();window.last_click=None;window.select_pair=None
+    window.generation='123';window.window_id=13000;window.getProperty=lambda key:''
     window.focus=1101;window.dashboard_focus=1101;window.row={'id':'one','kind':'channel'}
     window.selected_row=lambda:window.row;window.getFocusId=lambda:window.focus
     window.setFocusId=lambda ident:setattr(window,'focus',ident);window.update_details=Mock()

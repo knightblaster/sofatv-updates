@@ -316,6 +316,8 @@ class Cloud:
                     PRIMARY KEY(recording,account));
                     CREATE TABLE IF NOT EXISTS cloud_locations(account TEXT,recording TEXT,folderid INTEGER,PRIMARY KEY(account,recording));
                 CREATE TABLE IF NOT EXISTS cloud_library_summary(recording TEXT,account TEXT,data TEXT,refreshed INTEGER,PRIMARY KEY(recording,account));
+                CREATE TABLE IF NOT EXISTS cloud_previews(recording TEXT,account TEXT,folderid INTEGER,fileid INTEGER,
+                    size INTEGER,sha1 TEXT,sha256 TEXT,PRIMARY KEY(recording,account));
                 CREATE TABLE IF NOT EXISTS cloud_library(
                     recording TEXT,account TEXT,folderid INTEGER,manifest_fileid INTEGER,data TEXT,refreshed INTEGER,
                     PRIMARY KEY(recording,account));""")
@@ -535,6 +537,29 @@ class Cloud:
         return 'local' if local else 'unavailable'
 
     @network_serialized
+    def publish_preview(self,row,client,folder,allowed=lambda:True):
+        """Optional verified JPEG; kept outside the video checkpoint queue."""
+        from .recording_art import RecordingArtwork,MAX_PREVIEW
+        if not allowed():raise UploadPaused('Recording preview paused while the TV is busy.')
+        path=RecordingArtwork(self.store,self.timers).local(row['id'])
+        if not path:return False
+        path=Path(path)
+        if path.is_symlink() or not 1<=path.stat().st_size<=MAX_PREVIEW:return False
+        hashes=file_digests(path,allowed);config=self.config()
+        if not config:return False
+        account=identity(config)
+        with self.store.connect() as db:
+            old=db.execute('SELECT * FROM cloud_previews WHERE recording=? AND account=?',(row['id'],account)).fetchone()
+        if old and old['folderid']==folder and old['sha256']==hashes['sha256']:return True
+        result=client.upload_file(folder,path,allowed=allowed)
+        verified=client.verify_file(result['fileid'],path,allowed=allowed)
+        if any(verified.get(k)!=hashes[k] for k in ('size','sha1','sha256')):raise CloudError('Recording preview verification failed.')
+        if not allowed() or self.config()!=config:raise UploadPaused('Recording preview paused while the TV is busy.')
+        with self.store.connect() as db:
+            db.execute('INSERT OR REPLACE INTO cloud_previews VALUES(?,?,?,?,?,?,?)',(row['id'],account,int(folder),int(result['fileid']),hashes['size'],hashes['sha1'],hashes['sha256']))
+        return True
+
+    @network_serialized
     def publish_manifest(self, row, client, folder, allowed=lambda:True):
         if not allowed():raise UploadPaused('pCloud library publication paused while the TV is busy.')
         jobs=self.jobs(row['id'],limit=25000)
@@ -558,6 +583,11 @@ class Cloud:
         manifest={'schema':1,'id':row['id'],'title':row['title'],'channel_name':row['channel_name'],
                   'event_start':row['event_start'],'event_stop':row['event_stop'],'state':row['state'],
                   'folderid':int(folder),'parts':parts,'size':sum(part['size'] for part in parts)}
+        try:self.publish_preview(row,client,folder,allowed)
+        except Exception:pass  # Artwork never blocks verified video publication.
+        with self.store.connect() as db:
+            preview=db.execute('SELECT fileid,size,sha1,sha256 FROM cloud_previews WHERE recording=? AND account=? AND folderid=?',(row['id'],identity(self.config()),int(folder))).fetchone()
+        if preview:manifest['preview']=dict(dict(preview),filename='preview.jpg')
         blob=json.dumps(manifest,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()
         signature=hashlib.sha256(blob).hexdigest();account=identity(self.config())
         with self.store.connect() as db:

@@ -117,7 +117,7 @@ def playback_timeline(mode='idle', position=0, total=0, buffer_seconds=0,
             return max(0, min(7*86400, value)) if math.isfinite(value) else 0
         except (ValueError, TypeError, OverflowError):
             return 0
-    mode = mode if mode in ('idle','live','replay','recorded','cloud') else 'idle'
+    mode = mode if mode in ('idle','live','replay','recorded','cloud','vod','catchup') else 'idle'
     position, total, available = map(bounded, (position, total, buffer_seconds))
     if total:
         position = min(position, total)
@@ -130,5 +130,5 @@ def playback_timeline(mode='idle', position=0, total=0, buffer_seconds=0,
         behind = None
     return {'mode': mode, 'position': position, 'total': total,
             'buffer_seconds': available, 'behind_live': behind,
-            'seekable': bool(mode in ('recorded','cloud','replay') and total),
+            'seekable': bool(mode in ('recorded','cloud','replay','vod','catchup') and total),
             'paused': bool(paused), 'updated': int(now)}

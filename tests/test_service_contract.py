@@ -21,13 +21,15 @@ sys.path.insert(0,str(ROOT/'addons/script.sofatv'))
 from resources.lib.core import Store,ProviderError
 from resources.lib.recording import Timers,Recorder,RecordingError
 from resources.lib.timeshift import TimeshiftError
+from resources.lib.experience import Experience
+from resources.lib.household import HouseholdRuntime
 
 SERVICE=ROOT/'addons/script.sofatv/service.py'
 
 
 def service_closures(environment):
     tree=ast.parse(SERVICE.read_text());run=next(node for node in tree.body if isinstance(node,ast.FunctionDef) and node.name=='run')
-    names={'box_idle','active_recordings','clean_shifts','release_playback_resources','finish_stop','stop_playback','source_for','stop_for_recording','open_live','open_recording','save_config'}
+    names={'box_idle','start_video','active_recordings','clean_shifts','release_playback_resources','finish_stop','stop_playback','source_for','stop_for_recording','open_live','start_live','open_provider','start_provider','open_recording','save_config'}
     nodes=[node for node in run.body if isinstance(node,ast.FunctionDef) and node.name in names]
     exec(compile(ast.Module(body=nodes,type_ignores=[]),str(SERVICE),'exec'),environment)
     return run
@@ -36,6 +38,9 @@ class Buffer:
     def __init__(self,ready=True):self.alive=True;self.ready_value=ready;self.media=SimpleNamespace(url=lambda:'http://127.0.0.1:9999/buffer.m3u8')
     def ready(self):return self.alive and self.ready_value
     def close(self):self.alive=False
+    def native_live(self):return self.media.url()
+    def release_replay(self):pass
+    def release_live(self):pass
 
 class ServiceTests(unittest.TestCase):
     def setUp(self):
@@ -45,7 +50,9 @@ class ServiceTests(unittest.TestCase):
         self.timers=Timers(self.store);drive=self.path/'drive';drive.mkdir();self.timers.set_folder(drive)
         self.recorder=Recorder(self.timers);self.player=SimpleNamespace(desired=None,recording_id=None,halt=lambda **kw:None,tune=lambda *args,**kw:None,isPlaying=lambda:False,finish_halt=lambda:None,stopped=threading.Event())
         self.env={'store':self.store,'timers':self.timers,'recorder':self.recorder,'player':self.player,
-            'experience':SimpleNamespace(channel=self.store.channel,prefs=lambda:{'timeshift':False}),
+            'experience':Experience(self.store),'household':HouseholdRuntime(self.store,threading.Event()),
+            'pending_household':[None],'held_provider_keys':set(),
+            'system_admission_lock':threading.RLock(),'system_reboot_committed':threading.Event(),
             'pending_stop':[False],'pending_open':[None],'stopping_cloud_sessions':[()],'shifts':{},'pending_live':[None],'pending_chase':[None],'local_media':[None],'play_generation':[0],
             'cloud_proxy':SimpleNamespace(clear=lambda *args:None,session_ids=lambda:()),'mutation':threading.RLock(),
             'refresh_requested':threading.Event(),'rules_requested':threading.Event(),'RecordingError':RecordingError,'ProviderError':ProviderError,'TimeshiftError':TimeshiftError,'json':json,
@@ -154,6 +161,9 @@ class LocalStopBarrierTests(unittest.TestCase):
         self.assertFalse(self.env['box_idle'](),'A native close without its callback is not safe for OTA.')
         payload={'id':'next-id','url':'http://127.0.0.1/new-capability/index.m3u8','title':'Next recording'}
         self.env['pending_open'][0]=('cloud',payload,True)
+        # This fixture has no cloud catalogue; authorization is independently
+        # exercised in profile tests. Here the invariant is source retirement.
+        self.env['experience'].assert_playable=lambda kind,ident:True
         self.player.recording=lambda *args,**kw:events.append(('play-next',args[0]))
         self.player.finish_halt=lambda:events.append(('guard-released',))
         self.env['finish_stop']();self.assertEqual(events,[])
@@ -199,10 +209,42 @@ class PlayerTests(unittest.TestCase):
         with patch.dict(sys.modules,{'xbmc':SimpleNamespace(Player=FakeKodiPlayer),'xbmcgui':SimpleNamespace(ListItem=ListItem)}):spec.loader.exec_module(module)
         self.saved=[];self.media_saved=[]
         profile=tempfile.TemporaryDirectory();self.addCleanup(profile.cleanup)
-        store=SimpleNamespace(directory=Path(profile.name),meta=lambda key,default='':default,set_meta=lambda *args:None)
+        store=SimpleNamespace(directory=Path(profile.name),meta=lambda key,default='':default,set_meta=lambda *args:None,confirm_stopped=lambda:None)
         experience=SimpleNamespace(media_progress=lambda *args:{'position':15},set_media_progress=lambda *args:self.media_saved.append(args))
         library=SimpleNamespace(progress=lambda ident:{'position':30},set_progress=lambda *args:self.saved.append(args))
         self.player=module.TelevisionPlayer(store,experience,library)
+
+    def test_storage_error_does_not_clear_recording_guard_or_confirm_stop(self):
+        import sqlite3
+        player=self.player;player.recording_id='recording';player.stop_pending=True;player.stopped.clear()
+        def fail():raise sqlite3.OperationalError('disk I/O error')
+        player.store.confirm_stopped=fail
+        with self.assertRaises(sqlite3.OperationalError):player.finish_halt()
+        self.assertEqual(player.recording_id,'recording');self.assertTrue(player.stop_pending)
+        self.assertFalse(player.stopped.is_set())
+
+    def test_async_stop_preserves_completion_that_arrives_after_stop_classification(self):
+        commands=[];self.player.halt.__globals__['xbmc'].executebuiltin=lambda *args:commands.append(args)
+        self.player.desired='1';self.player.replay_mode=True;self.player.stopped.clear()
+        self.player.onPlayBackEnded();self.assertTrue(self.player.stopped.is_set())
+        self.player.halt(asynchronous=True)
+        self.assertTrue(self.player.stopped.is_set());self.assertTrue(self.player.stop_pending)
+        self.assertEqual(commands,[('PlayerControl(Stop)',False)])
+
+    def test_async_stop_keeps_an_outstanding_play_incomplete_until_native_callback(self):
+        self.player.halt.__globals__['xbmc'].executebuiltin=lambda *args:None
+        self.player.desired='1';self.player.stopped.clear()
+        self.player.halt(asynchronous=True);self.assertFalse(self.player.stopped.is_set())
+        self.player.onPlayBackStopped();self.assertTrue(self.player.stopped.is_set())
+
+    def test_new_local_play_submission_clears_previous_completion_before_native_start(self):
+        self.player.store.config=lambda:{'format':'m3u8'}
+        self.player.experience.channel=lambda ident:{'name':'Synthetic opening'}
+        submitted=[];self.player.play=lambda *args,**kwargs:submitted.append(args[0])
+        self.assertTrue(self.player.stopped.is_set())
+        self.player.tune('1',url_override='http://127.0.0.1:1/live-opening.m3u8')
+        self.assertEqual(len(submitted),1);self.assertFalse(self.player.isPlaying())
+        self.assertFalse(self.player.stopped.is_set());self.assertFalse(self.player.started)
     def test_end_completion_waits_for_progress_save_and_active_chase_command(self):
         entered=threading.Event();release=threading.Event();commands=[]
         self.player.recording_id='active-id';self.player.last_position=(119,120);self.player.stopped.clear()
@@ -221,12 +263,13 @@ class PlayerTests(unittest.TestCase):
         self.assertFalse(worker.is_alive());self.assertTrue(self.player.stopped.is_set())
         self.assertEqual(commands,[('play-recording',{'id':'active-id','resume':True})])
 
-    def test_end_completion_is_published_even_if_live_replay_queue_raises(self):
+    def test_saved_replay_end_publishes_completion_without_automatic_live_jump(self):
         self.player.desired='1';self.player.replay_mode=True;self.player.stopped.clear()
         def unavailable(*args):raise OSError('Synthetic queue failure')
         self.player.store.command=unavailable
-        with self.assertRaises(OSError):self.player.onPlayBackEnded()
+        self.player.onPlayBackEnded()
         self.assertTrue(self.player.stopped.is_set())
+        self.assertTrue(self.player.replay_mode);self.assertEqual(self.player.desired,'1')
 
     def test_local_recording_resume_and_stop_save_global_position_before_stopping(self):
         self.player.recording('local-id','http://127.0.0.1/recording.m3u8','Recording');self.player.onAVStarted()

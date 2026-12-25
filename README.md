@@ -1,81 +1,42 @@
-# SofaTV 1.5 RC2 · Raspberry Pi 5
+# SofaTV 2.0 RC1
 
-SofaTV is a remote-operated Xtream live-TV and DVR appliance on LibreELEC 12.2.1 / Kodi 21.3. This candidate emphasizes TV usability and repeatable QA. The public tag is **v1.5.0-rc.2**, with numeric app version **1.4.92**. Physical Pi/TV/provider qualification and a seven-day soak are required before stable 1.5.
+A native, remote-operated IPTV appliance for Raspberry Pi 5 and an HDMI television. Ethernet and the Pi's built-in Wi-Fi are supported through LibreELEC networking. Link an existing Xtream subscription from the TV or a phone on the home network.
 
-[Release and public image](https://github.com/knightblaster/sofatv-updates/releases/tag/v1.5.0-rc.2) · [Feature scope](FEATURE-MATRIX.md) · [Validation](VALIDATION.md) · [Repeatable QA](QA.md)
-
-## Memory changes in RC2
-
-The original desktop smoke omitted the Pi image's existing allocator setting. Matching the official ARM profile (`MALLOC_MMAP_THRESHOLD_=8192`) kept the same short playback test near308 MiB; an additional arena limit gave no benefit, so the image preserves vendor defaults.
-
-RC2 fixes separately reproduced application retention: normal remote actions and screen requests use persistent owners, native control wrappers are reused, and Home closes owned windows instead of hiding a still-running modal. Nested picker workflows cancel cleanly; first-run and font reentry restore visible focus. See [the investigation](MEMORY.md) and measured release evidence in [Validation](VALIDATION.md).
-
-The fresh image includes direct remote mappings. App/skin OTA carries the application fixes, while retaining older/custom userdata keymaps. Legacy RunScript shortcuts remain functional through a minimal forwarder; the desktop SDK still showed a small per-invocation cost. Use the replacement image for the complete tested remote profile.
-
-## New in 1.5
-
-- A Home dashboard shows Continue Watching, favourite/recent channels, On Now and upcoming recordings together. It uses cached artwork, useful text fallbacks and actionable empty states.
-- Playback has a compact primary strip, a seekable recording/replay timeline, explicit Live/Replay/Paused state and a More menu. Direct live playback does not invent a seekable timeline; buffered live shows its captured range. Rewind switches to the captured replay snapshot without another provider connection.
-- The library groups local recordings globally by an actual series rule or exact normalized programme title. Episode identifiers appear only when supplied. Progress, watched/keep state and On USB / verified backup / cloud-only / pending / failed states distinguish availability from protection. Local and cloud deletion remain separate, confirmed actions.
-- Guide navigation preserves its time anchor, returns to the selected event after details, shows recording/budget information and works with arrows, OK and Back.
-- Branded settings, confirmations, recording review and date/time/day/duration pickers replace routine typed date syntax. An optional setup checklist covers network, account, USB, pCloud and remote use. Advanced OS controls remain available.
-- Help / status offers cached health information and recovery actions. Sensitive settings still respect the optional Settings PIN. Larger text, high-contrast focus and international body fonts are included.
-- Repeated Record Now requests reuse the current capture without silently extending it. Continue Watching filters before paging, and local library metadata uses batch queries. Cloud group headers avoid probing every USB file.
-- A repeatable, isolated native QA harness drives remote journeys, records visible focus/Back/cancellation, captures screenshots and compares reviewed baselines. Synthetic fixtures, a host scale benchmark, an endurance runner, CI host checks and a physical qualification template accompany the source.
-- Small rotating local event records help diagnose tune timing, recording/upload states and recovery. They accept only fixed event/field schemas, never arbitrary URLs, tokens or titles. Diagnostics export these filtered events; nothing is sent remotely.
+**This is a release candidate.** Physical Pi boot, both TVs/remotes, actual provider compatibility, 4K/audio, Wi-Fi reception, power interruption and seven-day qualification remain open. Host and rendered-screen evidence is described in VALIDATION.md; it does not certify the hardware.
 
 ## Flash and set up
 
-1. Use Raspberry Pi Imager → **Use custom** and select `SofaTV-Pi5-1.5.0-rc.2.img.gz`. Prefer a spare 16 GB or larger microSD. Writing erases the selected card. Skip OS customization.
-2. Connect HDMI0 (nearest USB-C), a suitable power supply and cooled Pi 5 case. This image is Pi 5 only.
-3. Ethernet uses DHCP. For wireless choose **Wi-Fi / network setup**. In LibreELEC Network enable Wireless Networks, set the actual country (Philippines: PH), then select the network under Connections and enter its password.
-4. Scan the TV setup QR on a phone on the same network, enter the displayed temporary code and supply your Xtream server/username/password. Remote account entry is also available. Your own subscription is required.
-5. Use **Settings → First-run checklist** to choose a USB recording folder, confirm the provider connections allocated to this box, link pCloud and check the remote. Keep the Pi powered and online for future timers, even if the TV is off.
-6. For candidate OTA fixes select **Settings → Software updates → Release channel → Beta**. Stable remains the default; it does not discover this prerelease.
+Use the release's `SofaTV-Pi5-2.0.0-rc.1.img.gz` as a custom image in Raspberry Pi Imager. Writing it erases the selected card. Use a spare card, preferably 16 GB or larger, and HDMI0 (nearest USB-C). Choose Ethernet or Wi-Fi in Setup. The image defaults to fixed 1080p60 output for responsive navigation. On a 4K TV choose Settings → Picture and playback → Use TV preferred resolution / 4K; use Advanced display settings if the TV does not select its 4K mode. Video decoding and actual output still require checks with the TV and stream.
 
-The public image contains no account credentials. To link pCloud from a computer use `python3 tools/link_pcloud.py --help`; the helper supports the existing verified desktop-account workflow and PIN-protected LAN linking. A personalized pCloud-linked image is local-only and contains an account token: never publish or share it.
+Your personalized local image can include your verified pCloud account. It is private and is never a public release asset. The public image contains no provider or pCloud credentials.
 
-## Watching and recording
+Direct Live is the faster-tuning default. Enabling USB-backed replay adds startup time while the first closed segment becomes available. Continuous replay uses the pinned InputStream Adaptive reader included in this image. Older app-only upgrades without that reader keep direct Live available and need the new image for continuous replay. Recordings and live replay require a separately selected USB drive. SofaTV does not format it. The internal 2 GiB storage is reserved for settings, guide caches and updates and does not automatically expand to the card. Leave the Pi powered, online and its recording drive connected for future timers. Switching off the television is fine if it does not also remove power from the Pi.
 
-Arrows move focus, OK selects and Back returns. OK/Info while watching opens playback controls. Left/right step through captured replay or a recording. Essential actions do not require coloured buttons or long presses; exact HDMI-CEC keys still require TV testing.
+## What's new
 
-Choose an event in Guide to watch, record one airing or create a series/keyword rule. Manual and weekly timers use remote-friendly pickers. Review the channel, dates, duration and padding before confirming. Sports padding adds time before/after the scheduled event; extension is manual, not automatic overtime detection. Provider guide/episode/new-airing data determine rule quality. Conflicts respect the configured connection allowance and protect active captures.
-
-The library provides Recorded, Upcoming, Recording, Failed and pCloud views. Select a programme group to view its recordings; Back returns to that group. Resume, watched/keep controls, extension, download and separate local/cloud deletion are contextual. Long recordings use compressed-copy parts, normally about 15 seconds; direct TS capture also has a 64 MiB part cap. HLS part size depends on bitrate and keyframe boundaries. Early chase playback waits for a closed segment.
-
-Enable **Settings → Picture and playback → Timeshift** after selecting USB storage. Direct live remains the faster-tuning option. The bounded live buffer only contains video captured since it started. Replay uses a frozen seekable window; EOF or storage pressure may return to live. Its behind-live estimate includes the age of that snapshot. Failure can leave a partial recording; missed video cannot be reconstructed.
-
-## pCloud and storage
-
-Finished parts upload when idle. A part is marked backed up only after its remote checksum verifies; interrupted work retries the current bounded part, not a byte offset. Local video stays unless explicitly deleted or an eligible opt-in cleanup is requested. Another linked box can discover the shared recording inventory, but favourites/resume positions and stream budgets remain per box.
-
-Cloud metadata is cached for browsing, with a visible 2,000-recording inventory cap for this candidate. Playback refreshes private links through a loopback proxy and verified downloads check every file. No cloud recording occurs while the Pi is off. Quota, revocation and very large transfers still require physical/long-duration qualification.
-
-The image has fixed **2 GiB system storage**; the rest of a larger card is unused. Use USB for recordings and timeshift. Prefer exFAT, NTFS or ext4. Reserve space and free-hours estimates depend on actual bitrate. Keep-forever and verified/watched cleanup guards prevent routine retention from deleting protected video.
+- Arrange Home rows and shortcuts; use clear focus, Back and Home across nested screens.
+- Personal profiles, watchlists, favourites, viewing progress and channel collections.
+- Indexed search across guide programmes, channels, recordings and cached provider/cloud libraries.
+- Native provider movies and series, plus archive/restart playback when the provider advertises it.
+- Continuous live pause/rewind with one upstream producer and bounded USB storage. At capacity, saved replay stays available until you explicitly return to Live.
+- Two explicitly paired TV boxes share safe settings and schedules. A coordinator grants provider leases and prevents duplicate captures. The coordinator's configured connection allowance is authoritative; a lost connection blocks new claims and eventually stops expired captures.
+- Team/league guide rules, identified-event retiming, and extension when reliable EPG identity/end-time changes are available. No unsupported promise of automatic sports overtime detection: padding and manual Extend remain available.
+- Paged pCloud inventory beyond the former 2,000-item view, verified playback, local/cloud preview cache, download checkpoints and clear recovery states.
+- An authenticated LAN phone companion for guide browsing, search, scheduling and channel organization. No Internet-exposed push endpoint or credential-read API.
+- Signed app OTA and a separate signed system OTA protocol with independent A/B boot slots.
 
 ## Updates and recovery
 
-Signed app/shell OTA checks at startup and about every 15 minutes, with jitter/backoff. This is polling, not instant push. Automatic idle installation is opt-in and observes maintenance hours, playback, cloud work and active/imminent recordings. Failed startup can restore the prior app; settings, accounts and recordings sit outside the replaced add-ons.
+This candidate image follows the **Beta** GitHub Releases feed in `knightblaster/sofatv-updates`. Checks occur at startup, about every 15 minutes, and on request. App downloads are signature/checksum verified; optional automatic app installation waits for idle time and the selected maintenance window. Existing boxes retain their selected update channel.
 
-The numeric candidate sequence is **1.4.91 → 1.4.92 → stable 1.5.0**. Existing Beta-enabled 1.0 RC1 clients can discover it. Older stable clients without a Beta selector continue to use Latest 0.3.0; use the fresh image for initial testing. Never replace published bytes under an already installed numeric app version.
+System updates are explicitly installed while idle. They contain boot files, kernel, LibreELEC SYSTEM and its playback components. The updater verifies the signed download, prepares the inactive slot and reads it back before requesting the Pi firmware's one-time `tryboot`. After a healthy app/UI heartbeat for two minutes, it commits that slot. A failed health check requests a normal reboot. Before commitment, a normal restart or power cycle selects the previous committed system. A failure before Linux can run may require that power cycle. FAT selector writes and physical power-loss recovery are not certified here. EEPROM updates are excluded. Older images need a one-time reflash for the A/B partition layout; app OTA alone cannot repartition a card.
 
-OS/kernel/firmware, FFmpeg and the trusted helper require separate maintenance. This is not whole-system OTA. Settings-only backups exclude account logins and video. A journal restores interrupted settings changes before playback/cloud services start. The Settings PIN protects settings; it is not a household profile or per-channel parental-control system.
+Settings and USB video remain outside the two system slots. Keep separate backups. A/B slots are not protection against a failed card or all forms of data corruption.
 
-## QA and rebuild
+## Development and QA
 
-See QA.md for native desktop journeys, synthetic edge cases, baseline review, scale/endurance tools and physical acceptance. CI runs host unit/integration tests and source-delivery checks. A higher test count or desktop screenshot cannot certify Pi boot, HDMI/CEC, Wi-Fi, decoding, response time or power-loss behaviour.
+Source has no browser runtime for the TV interface. Kodi handles native navigation and playback. Network/catalogue/cloud work runs in background workers; visible lists are paged and caches are bounded. The official LibreELEC ARM allocator defaults are retained; there is no forced collection, heap trimming or periodic process restart to disguise memory growth.
 
-Rebuild on Linux with Python 3.9+, OpenSSL and e2fsprogs. A clean Git checkout restores the pinned ARM tools with `python3 tools/fetch_ffmpeg.py`. Then:
+All workstation tests start muted with interface sounds disabled. The actual Pi image keeps audio enabled. Use `nice -n 10 ionice -c 3` for long builds/tests and no more than four workers. Run tests serially with `python3 -m unittest discover -s tests -v`; loopback/media tests must execute, not silently skip. QA fixtures must remain isolated from real accounts and release seeds.
 
-```sh
-nice -n 10 ionice -c 3 python3 tools/build_image.py \
-  --base /path/to/LibreELEC-RPi5.aarch64-12.2.1.img.gz \
-  --output /path/to/SofaTV-Pi5-1.5.0-rc.2.img.gz \
-  --work /path/to/build-work
-```
-
-The rootless builder opens regular workspace files only, preserves the official boot partition and verifies its checksum and ext4 filesystem. It never flashes a device. Do not add the destructive first-boot resize marker.
-
-No VOD/catch-up catalogue, multiview, automatic commercial skip, automatic sports-overrun detection, away-from-home service, household sync/stream coordination or non-Pi-5 port is included. Existing licenses and pinned dependency/source links are in THIRD-PARTY-NOTICES.md.
-
-Legacy/imported recordings can have seeking limits. A single long TS part can reset to its beginning after an apparent seek, and older HLS recordings that reset timestamps in every part can reach EOF when resuming or seeking. Keep those recordings and test from the beginning before relying on resume. This candidate preserves their video; new HLS capture uses continuous timestamps and normal approximately 15-second parts, with native evidence recorded separately.
+See FEATURE-MATRIX.md, QA.md, MEMORY.md and MAINTAINING.md. The image builder only opens regular workspace files; it never flashes a card. The installed system updater is separately guarded to write only a validated inactive system partition on the device.

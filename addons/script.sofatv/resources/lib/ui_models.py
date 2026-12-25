@@ -131,6 +131,7 @@ def playback_view(snapshot, now=None):
     if mode=='replay':detail=('About %s behind live · '%clock_text(behind) if snapshot.get('behind_live') is not None else 'Replay · ')+('%s captured'%clock_text(buffer))
     elif mode=='live':detail=('%s captured · rewind within this buffer'%clock_text(buffer)) if buffer else 'Direct live playback · local rewind is off'
     else:detail='%s remaining'%clock_text(max(0,total-position)) if total else 'Duration is not available yet'
+    if snapshot.get('pressure') and snapshot.get('message') and not stale:detail=str(snapshot['message'])[:400]
     if stale:detail='Updating playback information…'
     return {'mode':mode,'label':label,'detail':detail,'elapsed':clock_text(position),
             'remaining':clock_text(max(0,total-position)) if total else '—',
@@ -190,3 +191,52 @@ class ActionGate:
         self.last[key]=now
         if len(self.last)>64:self.last={key:now}
         return True
+
+
+HOME_ROWS=('continue','favourites','live','upcoming','watchlist')
+HOME_ROW_TITLES={'continue':'Continue watching','favourites':'Favourite channels','live':'On now',
+                 'upcoming':'Coming up','watchlist':'Your watchlist'}
+HOME_SHORTCUTS={'home':'Home','live':'Live TV','guide':'Guide','library':'Library','search':'Search',
+    'watchlist':'Watchlist','collections':'Collections','profiles':'Profiles','sports':'Sports',
+    'cloud':'Cloud','companion':'Phone','vod':'Movies','series':'Series','updates':'Updates','hub':'Your TV'}
+
+
+def home_layout(prefs):
+    """Bounded, predictable focus slots even after imported/malformed preferences."""
+    prefs=prefs if isinstance(prefs,dict) else {}
+    def ordered(value,allowed,default,limit):
+        if not isinstance(value,list):value=default
+        result=[]
+        for key in value:
+            if isinstance(key,str) and key in allowed and key not in result:result.append(key)
+            if len(result)==limit:break
+        for key in default:
+            if len(result)>=limit:break
+            if key not in result:result.append(key)
+        return result
+    return {'rows':ordered(prefs.get('home_rows'),HOME_ROWS,list(HOME_ROWS[:4]),4),
+            'shortcuts':ordered(prefs.get('home_shortcuts'),HOME_SHORTCUTS,
+                                ['home','live','guide','library','search'],5)}
+
+
+def discovery_rows(result):
+    """A bounded, typed search union. Keys include source so IDs cannot collide."""
+    rows=[];seen=set()
+    for source in ('channels','programmes','recordings','cloud','vod','series','episode'):
+        kind={'channels':'channel','programmes':'programme','recordings':'recording'}.get(source,source)
+        for value in (result.get(source) or [])[:120]:
+            if not isinstance(value,dict):continue
+            row=dict(value);ident=str(row.get('id') or row.get('channel_id') or '')
+            key=(kind,ident,str(row.get('start','')) if kind=='programme' else '')
+            if key in seen:continue
+            seen.add(key);row['kind']=kind;row['result_key']='|'.join(key);rows.append(row)
+    return rows
+
+
+def browse_state(items, message='', status='', refreshing=False,error=False):
+    """Only report a loading state when actual service work was queued."""
+    if items:return {'state':'ready','title':status or 'Ready to browse','message':message}
+    if error:return {'state':'error','title':'Needs attention','message':message or 'The saved catalogue could not refresh. Try again, or return with Back.'}
+    if refreshing:return {'state':'loading','title':'Loading your collection…','message':message or 'This box is updating its saved catalogue. Back returns while it works.'}
+    if message:return {'state':'empty','title':'Nothing here yet','message':message}
+    return {'state':'empty','title':'Your next watch is waiting','message':'Try another search, or refresh the saved catalogue.'}

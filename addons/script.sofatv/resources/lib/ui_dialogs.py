@@ -18,6 +18,7 @@ class Choices(ControlCache,xbmcgui.WindowXMLDialog):
     def onInit(self):
         self.clearControlCache()
         self.ready=True;self.window_id=xbmcgui.getCurrentWindowDialogId()
+        self.setProperty('sofatv.confirmation','true' if self.confirmation else '')
         self.getControl(301).setLabel(self.title)
         self.getControl(302).setText(self.description)
         self.getControl(305).setLabel('Arrows choose · OK select · Back cancel')
@@ -30,14 +31,15 @@ class Choices(ControlCache,xbmcgui.WindowXMLDialog):
             detail=self.details[i] if i<len(self.details) else ''
             item=xbmcgui.ListItem(label=label,label2=detail.replace('[CR]',' · ').replace('\n',' · '))
             items.append(item)
-        control=self.getControl(900);control.reset();control.addItems(items)
-        if items:control.selectItem(self.preselect);self.setFocusId(900)
+        control=self.getControl(900);self.setListItems(900,items)
+        if items:self.selectListItem(900,self.preselect);self.setFocusId(900)
         else:self.setFocusId(901)
         self.update_details()
+        MODALS.initialized(self)
     def update_details(self):
         if not getattr(self,'ready',False):return
-        position=self.getControl(900).getSelectedPosition()
-        self.getControl(303).setLabel(self.choices[position] if 0<=position<len(self.choices) else 'Nothing to choose')
+        position=self.paintPositions({900:len(self.choices)}).get(900,-1)
+        self.getControl(303).setText(self.choices[position] if 0<=position<len(self.choices) else 'Nothing to choose')
         self.getControl(304).setText(self.details[position] if 0<=position<len(self.details) else self.description)
     def onFocus(self,ident):
         if not getattr(self,'ready',False):return
@@ -51,7 +53,7 @@ class Choices(ControlCache,xbmcgui.WindowXMLDialog):
     def onClick(self,ident):
         if not getattr(self,'ready',False):return
         if ident==900:
-            position=self.getControl(900).getSelectedPosition()
+            position=self.selectedPosition(900,focus=900)
             if 0<=position<len(self.choices):self.result=position;self.close()
         elif ident==901:self.close()
     def close(self):

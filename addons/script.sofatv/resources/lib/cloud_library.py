@@ -48,6 +48,15 @@ def validate_manifest(value, folder, contents):
             fallback=max(.1,(stop-start)*int(part['size'])/max(1,total))
             clean['duration']=float(part.get('duration',fallback));clean['estimated']=part.get('estimated',True) is not False
             sanitized['parts'].append(clean)
+        # A damaged optional preview is dropped without hiding playable video.
+        preview=value.get('preview')
+        if isinstance(preview,dict):
+            try:
+                fileid=int(preview['fileid']);size=int(preview['size']);remote=files[fileid]
+                if preview.get('filename')!='preview.jpg' or not 1<=size<=512*1024 or not re.fullmatch('[a-f0-9]{40}',preview['sha1']) or not re.fullmatch('[a-f0-9]{64}',preview['sha256']):raise ValueError()
+                if remote['name']!='preview.jpg' or int(remote['size'])!=size or int(remote.get('parentfolderid',folder))!=int(folder):raise ValueError()
+                sanitized['preview']={k:preview[k] for k in ('filename','fileid','size','sha1','sha256')}
+            except (KeyError,TypeError,ValueError):pass
         return sanitized
     except (KeyError,TypeError,ValueError,OverflowError):
         raise CloudError('The cloud recording manifest is invalid or incomplete.') from None
@@ -57,6 +66,111 @@ class CloudLibrary:
     def __init__(self, cloud):
         self.cloud=cloud;self.store=cloud.store
         self.lock=threading.Lock()
+        from .recording_art import RecordingArtwork
+        self.art=RecordingArtwork(self.store,self.cloud.timers);self.preview_failed={}
+        # Keep the four-column legacy summary contract, with a separate indexed
+        # catalogue maintained by triggers for both upload and discovery writers.
+        with self.store.connect() as db:
+            db.executescript('''CREATE TABLE IF NOT EXISTS cloud_library_index(
+                recording TEXT,account TEXT,title TEXT,channel TEXT,event_start INTEGER,
+                PRIMARY KEY(recording,account));
+                CREATE INDEX IF NOT EXISTS cloud_index_time ON cloud_library_index(account,event_start DESC,recording);
+                CREATE INDEX IF NOT EXISTS cloud_index_title ON cloud_library_index(account,title COLLATE NOCASE);
+                CREATE TRIGGER IF NOT EXISTS cloud_summary_insert AFTER INSERT ON cloud_library_summary BEGIN
+                  INSERT OR REPLACE INTO cloud_library_index VALUES(new.recording,new.account,
+                    json_extract(new.data,'$.title'),json_extract(new.data,'$.channel_name'),json_extract(new.data,'$.event_start'));
+                END;
+                CREATE TRIGGER IF NOT EXISTS cloud_summary_update AFTER UPDATE ON cloud_library_summary BEGIN
+                  INSERT OR REPLACE INTO cloud_library_index VALUES(new.recording,new.account,
+                    json_extract(new.data,'$.title'),json_extract(new.data,'$.channel_name'),json_extract(new.data,'$.event_start'));
+                END;
+                CREATE TRIGGER IF NOT EXISTS cloud_summary_delete AFTER DELETE ON cloud_library_summary BEGIN
+                  DELETE FROM cloud_library_index WHERE recording=old.recording AND account=old.account;
+                END;
+                INSERT OR IGNORE INTO cloud_library_index SELECT recording,account,
+                  json_extract(data,'$.title'),json_extract(data,'$.channel_name'),json_extract(data,'$.event_start')
+                  FROM cloud_library_summary WHERE json_valid(data);''')
+
+    def _where(self, search='', collection=None):
+        config=self.cloud.config()
+        if not config:return None,[]
+        sql='i.account=?';args=[identity(config)]
+        if search:
+            text=str(search).strip()[:200]
+            text='%'+text.replace('\\','\\\\').replace('%','\\%').replace('_','\\_')+'%'
+            sql+=" AND (i.title LIKE ? ESCAPE '\\' OR i.channel LIKE ? ESCAPE '\\')";args.extend((text,text))
+        if collection is not None:sql+=' AND i.channel=?';args.append(str(collection)[:512])
+        return sql,args
+
+    def count(self, search='', collection=None):
+        where,args=self._where(search,collection)
+        if where is None:return 0
+        with self.store.connect() as db:return db.execute('SELECT COUNT(*) FROM cloud_library_index i WHERE '+where,args).fetchone()[0]
+
+    def page(self, search='', offset=0, limit=50, collection=None, local_state=True):
+        """All cached recordings remain reachable, loading at most 100 per page."""
+        where,args=self._where(search,collection)
+        if where is None:return []
+        limit=max(1,min(100,int(limit)));offset=max(0,int(offset))
+        with self.store.connect() as db:
+            rows=db.execute('''SELECT s.data,s.refreshed FROM cloud_library_index i
+                JOIN cloud_library_summary s ON s.account=i.account AND s.recording=i.recording WHERE '''+where+
+                ' ORDER BY i.event_start DESC,i.recording LIMIT ? OFFSET ?',args+[limit,offset]).fetchall()
+            result=[]
+            for row in rows:
+                try:
+                    value=json.loads(row['data']);value['recording_state']=value['state'];value['state']='cached'
+                    value['refreshed']=row['refreshed'];result.append(value)
+                except (ValueError,KeyError,TypeError):continue
+            if not local_state:self._thumbnails(result,identity(self.cloud.config()),db)
+        return self.page_states(result) if local_state else result
+
+    def _thumbnails(self,items,account,db=None):
+        ids=[r['id'] for r in items];cached=self.art.batch_local(ids,account,db=db)
+        local=self.art.batch_local(ids,db=db)
+        for row in items:row['thumbnail']=cached.get(row['id'],local.get(row['id'],''))
+        return items
+
+    @network_serialized
+    def warm_preview(self,recording,allowed=lambda:True):
+        """Idle worker only: validate folder identity, image and both digests."""
+        config=self.cloud.config()
+        if not config or not allowed():return ''
+        account=identity(config);cached=self.art.local(recording,account)
+        if cached:return cached
+        if self.preview_failed.get(str(recording),0)>time.monotonic():return ''
+        try:
+            client,item,_=self._recording(recording)
+            preview=item.get('preview')
+            if not preview or not allowed():return ''
+            data=client.fetch_bytes(int(preview['fileid']),512*1024)
+            if not allowed() or self.cloud.config()!=config:return ''
+            return self.art.put(recording,data,account,preview)
+        except Exception:
+            if len(self.preview_failed)>=512:self.preview_failed.clear()
+            self.preview_failed[str(recording)]=time.monotonic()+900
+            return ''
+
+    def warm_previews(self,allowed=lambda:True,limit=1):
+        config=self.cloud.config()
+        if not config or not allowed():return 0
+        account=identity(config);warmed=attempted=0
+        with self.store.connect() as db:
+            rows=db.execute("SELECT recording FROM cloud_library_summary WHERE account=? AND json_valid(data) AND json_type(data,'$.preview')='object' ORDER BY refreshed DESC LIMIT 100",(account,)).fetchall()
+        for row in rows:
+            if not allowed() or attempted>=max(0,min(4,int(limit))):break
+            if self.art.local(row['recording'],account) or self.preview_failed.get(row['recording'],0)>time.monotonic():continue
+            attempted+=1
+            if self.warm_preview(row['recording'],allowed):warmed+=1
+        return warmed
+
+    def collections(self, search='', offset=0, limit=100):
+        where,args=self._where(search)
+        if where is None:return []
+        with self.store.connect() as db:
+            return [dict(row) for row in db.execute('SELECT i.channel AS name,COUNT(*) AS count FROM cloud_library_index i WHERE '+where+' GROUP BY i.channel ORDER BY i.channel COLLATE NOCASE LIMIT ? OFFSET ?',args+[max(1,min(100,int(limit))),max(0,int(offset))])]
+
+    def collection(self, name, offset=0, limit=50):return self.page(collection=name,offset=offset,limit=limit)
 
     def _state(self, item, states):
         try:
@@ -84,6 +198,7 @@ class CloudLibrary:
                 SUM(CASE WHEN filename LIKE 'part-%' THEN 1 ELSE 0 END) parts,
                 MAX(state='uploading') uploading,MAX(state='retry') retry
                 FROM cloud_uploads WHERE account=? AND recording IN ("""+placeholders+') GROUP BY recording',[account]+ids)}
+            self._thumbnails(items,account,db)
         for item in items:
             try:available=bool(item['id'] in local and self.cloud.timers.files(local[item['id']]))
             except Exception:available=False
@@ -125,6 +240,7 @@ class CloudLibrary:
             item=json.loads(row['data']);item['recording_state']=item['state']
             item['state']=self.cloud.status(recording);item['refreshed']=row['refreshed']
             item['parts_count']=len(item['parts']);item['duration']=sum(float(part.get('duration',0)) for part in item['parts'])
+            self._thumbnails([item],identity(config))
             return item
         except (ValueError,KeyError,TypeError):return None
 
@@ -236,6 +352,7 @@ class CloudLibrary:
         marker=next((entry for entry in contents if entry.get('name')==MANIFEST and not entry.get('isfolder')),None)
         if marker:client.call('deletefile',fileid=int(marker['fileid']))
         for part in item['parts']:client.call('deletefile',fileid=int(part['fileid']))
+        if item.get('preview'):client.call('deletefile',fileid=int(item['preview']['fileid']))
         programme=next((entry for entry in contents if entry.get('name')=='programme.json' and not entry.get('isfolder')),None)
         if programme:client.call('deletefile',fileid=int(programme['fileid']))
         # Empty folder deletion refuses unknown files instead of recursively removing them.
@@ -246,6 +363,7 @@ class CloudLibrary:
             db.execute('DELETE FROM cloud_library_summary WHERE recording=? AND account=?',(recording,account))
             db.execute('DELETE FROM cloud_manifests WHERE recording=? AND account=?',(recording,account))
             db.execute('DELETE FROM cloud_locations WHERE recording=? AND account=?',(recording,account))
+            db.execute('DELETE FROM cloud_previews WHERE recording=? AND account=?',(recording,account))
             # Prevent idle upload from immediately recreating a deliberately deleted cloud copy.
             db.execute("UPDATE cloud_uploads SET state='removed',verified=0,message='Cloud copy removed by user' WHERE recording=? AND account=?",(recording,account))
         self.store.set_meta('cloud_library_status','Cloud recording deleted · local copy kept')

@@ -56,8 +56,11 @@ def prepare(runtime,work,scenario='standard',desktop_gui=None,theme='normal',**f
         db.execute("INSERT INTO installed(addonID,enabled,installDate) VALUES(?,1,'2026-12-05 00:00:00') ON CONFLICT(addonID) DO UPDATE SET enabled=1",(addon,))
     db.commit();db.close()
     settings={'lookandfeel.skin':'skin.sofatv','lookandfeel.font':'SofaLarge' if theme in ('large','large-contrast') else 'Default','locale.timezonecountry':'Philippines','locale.timezone':'Asia/Manila',
-      'services.webserver':'false','services.esenabled':'false','debug.showloginfo':'false','screensaver.mode':'','audiooutput.passthrough':'false'}
+      'services.webserver':'false','services.esenabled':'false','debug.showloginfo':'false','screensaver.mode':'','audiooutput.passthrough':'false','lookandfeel.soundskin':''}
     tree=ET.Element('settings',version='2')
+    # Kodi persists application mute/volume under the audio node. QA only.
+    ET.SubElement(tree,'resolutions');ET.SubElement(tree,'viewstates')
+    audio=ET.SubElement(tree,'audio');ET.SubElement(audio,'mute').text='true';ET.SubElement(audio,'fvolumelevel').text='0.000000'
     for key,value in settings.items():ET.SubElement(tree,'setting',id=key).text=value
     ET.ElementTree(tree).write(user/'guisettings.xml',encoding='utf-8',xml_declaration=True)
     (user/'advancedsettings.xml').write_text('<advancedsettings><loglevel hide="true">-1</loglevel><splash>false</splash></advancedsettings>')
@@ -69,8 +72,12 @@ def prepare(runtime,work,scenario='standard',desktop_gui=None,theme='normal',**f
         shutil.copyfile(source,helper/name)
     atomic(helper/'update-source.json',{'repository':''})
     result=seed(profile,work,scenario=scenario,**fixture_options)
-    prefs=json.loads((profile/'experience.json').read_text())
+    from resources.lib.experience import Experience
+    from resources.lib.core import Store
+    experience=Experience(Store(profile))
+    prefs=experience.prefs()
     prefs.update(large_text=theme in ('large','large-contrast'),high_contrast=theme in ('contrast','large-contrast'))
+    experience.set_prefs(**prefs)
     atomic(profile/'experience.json',prefs)
     result.update(runtime=str(runtime),helper=str(helper),qa_work=str(work),desktop_gui_override=desktop_gui,release_source_modified=False,cold_start_theme=theme)
     atomic(work/'prepare-result.json',result)

@@ -1,6 +1,9 @@
 from pathlib import Path
 import shutil,sqlite3,xml.etree.ElementTree as E
+from fetch_inputstream import verify_installation
 root=Path(__file__).resolve().parents[1]
+# Fail before changing any seed files if the replay dependency is absent or altered.
+verify_installation(root/'addons')
 base=root/'addons/skin.sofatv'
 skin=root/'addons/skin.sofatv'
 if base.resolve()!=skin.resolve():
@@ -8,7 +11,7 @@ if base.resolve()!=skin.resolve():
 for p in skin.rglob('*.xml'):
  p.write_text(p.read_text().replace('skin.estuary','skin.sofatv'),encoding='utf-8')
 p=skin/'addon.xml'
-r=E.parse(p);r.getroot().set('name','SofaTV Shell');r.getroot().set('version','1.4.92');r.getroot().set('provider-name','SofaTV; Estuary by phil65 and Ichabod Fletchman')
+r=E.parse(p);r.getroot().set('name','SofaTV Shell');r.getroot().set('version','1.99.1');r.getroot().set('provider-name','SofaTV; Estuary by phil65 and Ichabod Fletchman')
 r.write(p,encoding='utf-8',xml_declaration=True)
 (skin/'xml/Home.xml').write_text('''<?xml version="1.0" encoding="UTF-8"?><window>
 <defaultcontrol>10</defaultcontrol><onload>RunScript(script.sofatv)</onload><controls>
@@ -22,6 +25,8 @@ user=seed/'.kodi/userdata';user.mkdir(parents=True,exist_ok=True)
 settings={'lookandfeel.skin':'skin.sofatv','lookandfeel.font':'Default','locale.timezonecountry':'Philippines','locale.timezone':'Asia/Manila','videoplayer.adjustrefreshrate':'0','audiooutput.passthrough':'false','audiooutput.channels':'1','services.webserver':'false','services.airplay':'false','services.upnpserver':'false','services.upnprenderer':'false','services.esenabled':'false','debug.showloginfo':'false','powermanagement.displaysoff':'0','powermanagement.shutdowntime':'0','screensaver.mode':'screensaver.xbmc.builtin.dim','screensaver.time':'5','videoscreen.screenmode':'0192001080060.00000pstd'}
 r=E.Element('settings',version='2')
 for k,v in settings.items():E.SubElement(r,'setting',id=k).text=v
+E.SubElement(r,'resolutions')
+E.SubElement(r,'viewstates')
 E.indent(r);E.ElementTree(r).write(user/'guisettings.xml',encoding='utf-8',xml_declaration=True)
 (user/'advancedsettings.xml').write_text('''<advancedsettings><loglevel hide="true">-1</loglevel><splash>false</splash></advancedsettings>''')
 # Keep detailed Kodi logging off: stream URLs can contain provider credentials.
@@ -57,6 +62,7 @@ CREATE UNIQUE INDEX idxPackage ON package(filename);
 INSERT INTO installed(addonID,enabled,installDate) VALUES('script.sofatv',1,'2026-12-05 00:00:00');
 INSERT INTO installed(addonID,enabled,installDate) VALUES('skin.sofatv',1,'2026-12-05 00:00:00');
 INSERT INTO installed(addonID,enabled,installDate) VALUES('tools.ffmpeg-tools',1,'2026-12-05 00:00:00');
+INSERT INTO installed(addonID,enabled,installDate) VALUES('inputstream.adaptive',1,'2026-12-08 00:00:00');
 ''');db.commit();db.close()
 for binary in (root/'addons/tools.ffmpeg-tools/bin').iterdir():
  binary.chmod(0o755)
@@ -65,13 +71,33 @@ for addon in root.joinpath('addons').iterdir():
 print('Prepared image seed',seed)
 
 helper=seed/'.config/sofatv';helper.mkdir(parents=True,exist_ok=True)
+shutil.copytree(root/'licenses/inputstream.adaptive',helper/'licenses/inputstream.adaptive',dirs_exist_ok=True)
 shutil.copy2(root/'tools/ota_bootstrap.py',helper/'ota_bootstrap.py')
 shutil.copy2(root/'addons/script.sofatv/resources/lib/ota.py',helper/'ota.py')
 shutil.copy2(root/'tools/trusted-update.pem',helper/'trusted-update.pem')
+for filename in ('system_ota.py','fat_image.py'):
+ shutil.copy2(root/'tools'/filename,helper/filename)
+(helper/'system-version.json').write_text('{"version":"1.99.1","slot":2}\n')
+system=seed/'.config/system.d';system.mkdir(parents=True,exist_ok=True)
+(system/'sofatv-system-health.service').write_text('''[Unit]
+Description=SofaTV system update health and rollback
+After=kodi.service
+Wants=kodi.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /storage/.config/sofatv/system_ota.py health
+TimeoutStartSec=300
+[Install]
+WantedBy=kodi.target
+''')
+(system/'multi-user.target.wants/sofatv-system-health.service').unlink(missing_ok=True)
+want=system/'kodi.target.wants';want.mkdir(exist_ok=True)
+link=want/'sofatv-system-health.service'
+if not link.exists():link.symlink_to('../sofatv-system-health.service')
 drop=seed/'.config/system.d/kodi.service.d';drop.mkdir(parents=True,exist_ok=True)
 (drop/'sofatv-ota.conf').write_text('[Service]\nExecStartPre=/usr/bin/python3 /storage/.config/sofatv/ota_bootstrap.py preflight\nExecStartPost=/usr/bin/python3 /storage/.config/sofatv/ota_bootstrap.py health\nTimeoutStartSec=180\n')
 # Keep LibreELEC's platform allocator policy. Remove only our experimental
 # build-seed override so reusing a local seed cannot carry it into an image.
 (drop/'sofatv-memory.conf').unlink(missing_ok=True)
 
-(helper/'update-source.json').write_text('{"repository":"knightblaster/sofatv-updates"}\n')
+(helper/'update-source.json').write_text('{"repository":"knightblaster/sofatv-updates","channel":"beta"}\n')

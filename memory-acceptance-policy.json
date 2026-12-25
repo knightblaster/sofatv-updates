@@ -1,8 +1,8 @@
 {
   "schema": "sofatv-memory-policy-v1",
-  "policy_id": "rc2-desktop-memory-acceptance-2",
-  "created_at_utc": "2026-12-08T02:56:15.333820+00:00",
-  "workload_id": "home-guide-library-live-notify-stop-v2",
+  "policy_id": "sofatv-memory-v5-le1221-py311",
+  "created_at_utc": "2026-12-10T06:52:49.879326+00:00",
+  "workload_id": "home-personal-guide-library-buffered-replay-notify-stop-v5-le1221-py311",
   "warmup_seconds": 600,
   "minimum_measurement_seconds": 3600,
   "minimum_complete_cycles": 120,
@@ -47,5 +47,6 @@
   "scope": "Desktop candidate bounded-memory regression gate for measured workload. Does not qualify Pi thermals,4K codecs, physicalTV/CEC, realprovider/pCloud or seven-day operation.",
   "revision_reason": "The candidate fresh-image production Stop keymap uses NotifyAll. Test the same Home, Guide, Library, live channel, Stop and Home user sequence with that actual transport. Original v1 RunScript compatibility evidence and policy are preserved; residual SDK interpreter retention is not claimed fixed by this workload.",
   "stop_transport": "NotifyAll(SofaTV,SofaTV.Remote,{\"command\":\"stop\"}); require a fresh durable command sequence, consumed stop queue, Stopped metadata and no active player.",
-  "threshold_change": "None. Fixed warmup, measured duration, cycle counts, sampling, quiescence, memory growth/slope and lifecycle tolerances are byte-equivalent values to v1."
+  "threshold_change": "None. Fixed warmup, measured duration, cycle counts, sampling, quiescence, memory growth/slope and lifecycle tolerances are byte-equivalent values to v1.",
+  "scope_note": "Original numeric and textual acceptance gates remain unchanged. The same V4 strong workload runs on official LibreELEC Generic-legacy12.2.1 Kodi21.3/Python3.11.13, pinned ISA21.5.22.1,219-file hostFFmpeg and explicitly the Pi8192 allocator profile (Generic vendor default524288). Native dependencies and overlays are read-only and bound before/after. Desktop architecture/graphics remain distinct from Pi; no physicalPi/provider/cloud/TV or seven-day qualification is implied."
 }

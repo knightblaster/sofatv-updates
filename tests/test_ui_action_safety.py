@@ -22,10 +22,11 @@ class UIActionSafetyTests(unittest.TestCase):
  def test_first_run_and_configured_focus_choose_visible_purposeful_controls(self):
   for count,configured,address,wanted in ((8,True,'192.0.2.1',1101),(0,True,'192.0.2.1',405),(0,False,'192.0.2.1',406),(0,False,'0.0.0.0',411),(8,False,'192.0.2.1',406),(8,False,'127.0.0.1',411)):
    with self.subTest(count=count,configured=configured,address=address):
-    obj=types.SimpleNamespace(resume_state=None,home=types.SimpleNamespace(setProperty=lambda *args:None),store=types.SimpleNamespace(count=lambda:count,config=lambda:configured),
+    obj=types.SimpleNamespace(_lifecycle=threading.RLock(),resume_state=None,home=types.SimpleNamespace(setProperty=lambda *args:None,clearProperty=lambda *args:None),store=types.SimpleNamespace(count=lambda:count,config=lambda:configured),
       apply_preferences=lambda:None,populate_groups=lambda:None,populate_channels=lambda:None)
     obj.setFocusId=lambda value:setattr(obj,'focus',value)
     obj.clearControlCache=types.MethodType(ControlCache.clearControlCache,obj)
+    obj._guide_return_focus=types.MethodType(method('_guide_return_focus'),obj)
     obj.home_focus=types.MethodType(method('home_focus',{'xbmc':types.SimpleNamespace(getIPAddress=lambda:address)}),obj)
     method('onInit',{'xbmcgui':types.SimpleNamespace(getCurrentWindowId=lambda:13000),'xbmc':types.SimpleNamespace(getIPAddress=lambda:address)})(obj)
     self.assertEqual(obj.focus,wanted)
@@ -35,7 +36,7 @@ class UIActionSafetyTests(unittest.TestCase):
  def test_empty_home_actions_route_to_guide_or_library_without_tuning(self):
   calls=[];namespace={'show_guide':lambda *args:calls.append('guide'),'show_library':lambda *args,**kw:calls.append('library')}
   for action in ('guide','library'):
-   obj=types.SimpleNamespace(selected_row=lambda:{'kind':'empty','action':action},store=object())
+   obj=types.SimpleNamespace(selected_row=lambda:{'kind':'empty','action':action},store=object(),_show_guide=lambda *args:calls.append('guide'))
    method('activate',namespace)(obj)
   self.assertEqual(calls,['guide','library'])
  def test_double_click_does_not_duplicate_same_action_but_later_click_works(self):

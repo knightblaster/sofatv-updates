@@ -56,6 +56,33 @@ class HarnessTests(unittest.TestCase):
   p=self.work/'screen.xml';p.write_text('<window><controls><control type="label" id="9"/><control type="button" id="1"><onright>2</onright></control><control type="list" id="2"><onleft>1</onleft></control></controls></window>')
   self.assertEqual(navigation_graph(p),{1:{'right':2},2:{'left':1}})
   self.assertEqual(percentile(list(range(1,101)),.95),95)
+ def test_library_group_back_waits_for_stable_focus_and_selection_after_header_hides(self):
+  def state(focus=900,group=False,selected=0,**changes):
+   value={'screen':'SofaTVLibrary.xml','window_id':13001,'dialog_id':9999,
+     'focus':focus,'focus_visible':True,'focus_enabled':True,'selected_label':'Coastal Stories' if focus==900 else '',
+     'controls':{'900':{'selected':selected,'size':2},'713':{'visible':group}}}
+   value.update(changes);return value
+  menu={'screen':'SofaTVMenu.xml','focus':900,'controls':{'900':{'size':2}},'focus_visible':True,'focus_enabled':True}
+  transitions=[state(focus=600),state(selected=-1),state(dialog_id=13003),
+    state(focus_visible=False),state(focus_enabled=False),state(window_id=13002),
+    state(screen='SofaTVGuide.xml'),state(),state()]
+  class FakeBridge:
+   def __init__(inner):inner.waits=0;inner.samples=[]
+   def state(inner,controls=()):
+    return inner.samples.pop(0) if inner.samples else state(group=True)
+   def wait(inner,predicate,**kwargs):
+    inner.waits+=1
+    inner.samples=[menu,menu] if inner.waits==1 else [state(focus=600,group=True)]*2 if inner.waits==2 else list(transitions)
+    if inner.waits==3:self.assertEqual(kwargs.get('stable'),2,'Group Back needs repeated completed focus/selection samples.')
+    result=Bridge.wait(inner,predicate,**kwargs)
+    self.assertEqual(inner.samples,[],'The journey accepted an intermediate or unstable Library Back snapshot.')
+    return result
+  journey=Journey.__new__(Journey);journey.bridge=FakeBridge();journey.windows={'library':13001};journey.before=3
+  journey.open_nav=lambda *args:state();journey.capture=lambda name:None;journey.key=lambda key:None
+  journey.navigate=lambda *args:None;journey.count_timers=lambda:3;journey.home=lambda:None
+  with patch('tools.qa.run.time.sleep',return_value=None):result=journey.library()
+  self.assertTrue(result['series_group_opened']);self.assertTrue(result['group_or_action_back_restored_row'])
+  self.assertEqual(journey.bridge.waits,3)
  def test_recorded_mode_caption_cannot_be_confused_with_active_capture(self):
   from resources.lib.ui_models import playback_view
   view=playback_view({'mode':'recorded','position':48,'total':120,'seekable':True,'updated':1800000000},now=1800000000)

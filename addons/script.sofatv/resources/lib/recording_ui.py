@@ -123,8 +123,8 @@ def show_updates(window, updates):
              'Restore previous app version',
              'Install automatically when idle: '+('On' if policy.auto_install_enabled() else 'Off'),
              'Release channel: '+updates.channel().capitalize(),
-             'Automatic-update hours: '+hours]
-    selected=select('Updates · '+window.store.meta('update_status','Ready'),choices)
+             'Automatic-update hours: '+hours,'System / firmware updates']
+    selected=select('Software updates',choices,description='SofaTV 2.0 RC1 · app '+xbmcaddon.Addon().getAddonInfo('version')+' · '+window.store.meta('update_status','Ready')+'[CR]Release candidate · Raspberry Pi qualification required before production use.')
     if selected==0:
         window.store.command('check-update')
         xbmcgui.Dialog().notification('SofaTV','Checking GitHub in the background')
@@ -152,6 +152,7 @@ def show_updates(window, updates):
         if channel>=0 and (channel==0 or confirm('Enable beta releases?',
             'Beta builds include features still undergoing hardware validation. Signed updates and rollback remain required.')):
             updates.set_channel('stable' if channel==0 else 'beta');window.store.command('check-update')
+    elif selected==7:show_system_updates(window)
     elif selected==6:
         choice=select('Automatic-update hours',['Any time when idle','Choose a local-time window'])
         if choice==0:policy.set_maintenance()
@@ -187,3 +188,39 @@ def show_cloud(window):
             cloud.disconnect()
     except CloudError as exc:
         message('pCloud',str(exc))
+
+
+def show_system_updates(window):
+    """Image status is read locally. Downloads and slot writes belong to service."""
+    from .system_update import SystemUpdates
+    state=SystemUpdates(window.store).status()
+    current=str(state.get('version') or 'Unknown')
+    slot=str(state.get('current_slot') or 'Not available')
+    available=state.get('available') or ''
+    if isinstance(available,dict):available=available.get('version','')
+    restart_ready=bool(state.get('restart_ready'))
+    install_label='Restart prepared system' if restart_ready else 'Install verified system update'
+    labels=['Check for a system update',install_label+(' · '+str(available) if available else ''),
+            'Restore previous system slot','About system updates']
+    details=['Check the signed system release feed in the background. Existing playback and recordings continue.',
+             'The inactive system slot is updated, then the box reboots. Active playback, recordings and transfers block installation.',
+             'Reboot into the previous verified system slot. App settings and recording storage stay separate.',
+             'System '+current+' · slot '+slot+'[CR]'+str(state.get('message',''))+'[CR][CR]Signed A/B image updates keep the previous slot for recovery. App updates are managed separately.']
+    if restart_ready:details[1]='The verified system image is already written to the inactive slot. SofaTV will recheck it and restart when both TVs are idle. Keep power connected.'
+    selected=select('System updates',labels,details=details,description=window.store.meta('system_update_status',str(state.get('message','Ready'))))
+    if selected==0:
+        window.store.command('check-system-update');xbmcgui.Dialog().notification('SofaTV','Checking system updates in the background')
+    elif selected==1:
+        if not state.get('can_install'):
+            message('No system update ready',state.get('message') or 'Check for a signed update first. Installation requires the SofaTV A/B system image.');return
+        title='Restart prepared system?' if restart_ready else 'Install system update?'
+        review=('The verified system image is already written. SofaTV will recheck it before restarting. Both TVs must be idle, with no playback, active or imminent recordings, or transfers. Keep power connected.' if restart_ready else
+                'The box will reboot after the verified image is written to its inactive slot. Keep power connected. Playback and active or imminent recordings block installation.')
+        if confirm(title,review,yes_label='Restart when idle' if restart_ready else 'Install when idle'):
+            window.store.command('install-system-update');xbmcgui.Dialog().notification('SofaTV','Prepared system restart queued' if restart_ready else 'System installation queued')
+    elif selected==2:
+        if not state.get('rollback_available'):
+            message('No previous system slot','A previous verified system image is not available on this box.');return
+        if confirm('Restore previous system?','The box will reboot into its previous verified system image. Recording storage stays on USB.',yes_label='Restore system'):
+            window.store.command('rollback-system-update')
+    elif selected==3:message('About system updates',details[3])

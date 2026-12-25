@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?><window><defaultcontrol>1101</defaultcontrol><coordinates><system>1</system></coordinates><controls>
 <control type="image"><left>0</left><top>0</top><width>1920</width><height>1080</height><texture>background.png</texture></control>
 <control type="label" id="1"><left>72</left><top>42</top><width>400</width><height>65</height><font>font60</font><textcolor>FFF2F0E9</textcolor><label>sofa[COLOR FFD6EF91]tv[/COLOR]</label></control>
-<control type="label" id="2"><left>76</left><top>114</top><width>960</width><height>35</height><font>font13</font><textcolor>FFC1CDD0</textcolor><label>YOUR CHANNELS. ONE REMOTE.</label></control>
+<control type="label" id="2"><left>76</left><top>114</top><width>960</width><height>35</height><font>font13</font><textcolor>FFC1CDD0</textcolor><label>YOUR CHANNELS. ONE REMOTE.  2.0 RC1</label></control>
 <control type="label" id="3"><left>1560</left><top>50</top><width>280</width><height>55</height><font>font37</font><textcolor>FFF2F0E9</textcolor><label>$INFO[System.Time]</label><align>right</align></control>
 <control type="label" id="4"><left>1190</left><top>114</top><width>650</width><height>35</height><font>font13</font><textcolor>FFC1CDD0</textcolor><label>$INFO[System.Date]</label><align>right</align></control>
 <control type="image"><left>72</left><top>172</top><width>1776</width><height>2</height><texture>line.png</texture></control>
@@ -30,12 +30,17 @@
  <label>Search</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
  <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
  <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
- <onleft>409</onleft><onright>405</onright><ondown>1101</ondown><onup>1101</onup></control>
+ <onleft>409</onleft><onright>419</onright><ondown>1101</ondown><onup>1101</onup></control>
+<control type="button" id="419"><left>1102</left><top>201</top><width>220</width><height>62</height>
+ <label>Your TV</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>404</onleft><onright>405</onright><ondown>1101</ondown><onup>1101</onup></control>
 <control type="button" id="405"><left>1658</left><top>201</top><width>190</width><height>62</height>
  <label>Settings</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
  <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
  <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
- <onleft>404</onleft><onright>412</onright><ondown>1101</ondown><onup>1101</onup></control>
+ <onleft>419</onleft><onright>412</onright><ondown>1101</ondown><onup>1101</onup></control>
 <control type="group"><visible>!String.IsEqual(Window.Property(sofatv.section),home)</visible>
 <control type="label" id="301"><left>420</left><top>291</top><width>860</width><height>66</height><font>font45</font><textcolor>FFF2F0E9</textcolor><label>Welcome home</label></control>
 <control type="label" id="302"><left>423</left><top>361</top><width>850</width><height>40</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label>Pick up where you left off.</label></control>
@@ -68,7 +73,7 @@
 <control type="group"><visible>String.IsEqual(Window.Property(sofatv.section),home)</visible>
 <control type="label" id="1250"><left>72</left><top>282</top><width>1776</width><height>60</height><font>font45</font><textcolor>FFF2F0E9</textcolor><label>Welcome home</label></control>
 <control type="label" id="1251"><left>76</left><top>340</top><width>1768</width><height>36</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label>Your channels and recordings, together.</label></control>
-<control type="label" id="1200"><left>72</left><top>380</top><width>850</width><height>36</height><font>font27</font><textcolor>FFF2F0E9</textcolor><label>Continue Watching</label></control>
+<control type="label" id="1200"><left>72</left><top>380</top><width>850</width><height>36</height><font>font27</font><textcolor>FFF2F0E9</textcolor><label>Continue watching</label></control>
 <control type="list" id="1100"><left>72</left><top>420</top><width>850</width><height>176</height><orientation>horizontal</orientation><onleft>1101</onleft><onright>1101</onright><onup>412</onup><ondown>1102</ondown><scrolltime>90</scrolltime>
 <itemlayout width="425" height="176">
 <control type="image"><width>413</width><height>170</height><texture>panel.png</texture></control>
@@ -106,7 +111,7 @@
 <control type="label"><left>20</left><top>100</top><width>374</width><height>42</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label>$INFO[ListItem.Label2]</label></control>
 </focusedlayout>
 </control>
-<control type="label" id="1202"><left>72</left><top>630</top><width>850</width><height>36</height><font>font27</font><textcolor>FFF2F0E9</textcolor><label>On Now</label></control>
+<control type="label" id="1202"><left>72</left><top>630</top><width>850</width><height>36</height><font>font27</font><textcolor>FFF2F0E9</textcolor><label>On now</label></control>
 <control type="list" id="1102"><left>72</left><top>670</top><width>850</width><height>176</height><orientation>horizontal</orientation><onleft>1103</onleft><onright>1103</onright><onup>1100</onup><ondown>415</ondown><scrolltime>90</scrolltime>
 <itemlayout width="425" height="176">
 <control type="image"><width>413</width><height>170</height><texture>panel.png</texture></control>
@@ -173,7 +178,8 @@
  <onleft>418</onleft><onright>415</onright><ondown>1102</ondown><onup>1102</onup></control>
 </control>
 <control type="group"><visible>String.IsEqual(Window.Property(sofatv.setup),true)</visible>
-<control type="label" id="20"><left>110</left><top>265</top><width>1000</width><height>150</height><font>font60</font><textcolor>FFF2F0E9</textcolor><label>A little setup.[CR]Then, feet up.</label></control>
+<control type="label" id="20"><left>110</left><top>265</top><width>1000</width><height>150</height><font>font60</font><textcolor>FFF2F0E9</textcolor><label>A little setup.[CR]Then, feet up.</label><visible>!String.IsEqual(Window.Property(sofatv.pair_mode),companion)</visible></control>
+<control type="label" id="27"><left>110</left><top>265</top><width>1000</width><height>150</height><font>font60</font><textcolor>FFF2F0E9</textcolor><label>Your phone.[CR]Your TV.</label><visible>String.IsEqual(Window.Property(sofatv.pair_mode),companion)</visible></control>
 <control type="textbox" id="21"><left>116</left><top>455</top><width>990</width><height>150</height><font>font32</font><textcolor>FFC1CDD0</textcolor><label>Scan the code with your phone.[CR]Enter your provider details once, then pick up the remote.</label></control>
 <control type="label" id="22"><left>116</left><top>625</top><width>1050</width><height>55</height><font>font37</font><textcolor>FFD6EF91</textcolor><label>$INFO[Window(Home).Property(sofatv.address)]</label></control>
 <control type="label" id="23"><left>116</left><top>698</top><width>1000</width><height>60</height><font>font45</font><textcolor>FFF2F0E9</textcolor><label>Setup code: $INFO[Window(Home).Property(sofatv.code)]</label></control>
@@ -201,7 +207,7 @@
  <label>Enter with remote</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
  <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
  <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
- <onleft>406</onleft><onright>420</onright><ondown>411</ondown><onup>411</onup></control>
+ <onleft>406</onleft><onright>420</onright><ondown>411</ondown><onup>411</onup><visible>!String.IsEqual(Window.Property(sofatv.pair_mode),companion)</visible></control>
 <control type="button" id="420"><left>1240</left><top>872</top><width>550</width><height>62</height>
  <label>Get ready · setup checklist</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
  <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
@@ -210,5 +216,5 @@
 </control>
 <control type="image"><left>72</left><top>967</top><width>1776</width><height>2</height><texture>line.png</texture></control>
 <control type="label" id="30"><left>76</left><top>987</top><width>1120</width><height>40</height><font>font13</font><textcolor>FFC1CDD0</textcolor><label>$INFO[Window(Home).Property(sofatv.status)]</label></control>
-<control type="label" id="31"><left>1210</left><top>987</top><width>630</width><height>40</height><font>font13</font><textcolor>FFC1CDD0</textcolor><label>Arrows move     OK select     Back return</label><align>right</align></control>
+<control type="label" id="31"><left>1210</left><top>987</top><width>630</width><height>40</height><font>font13</font><textcolor>FFC1CDD0</textcolor><label>Arrows move · OK select · Back</label><align>right</align></control>
 </controls></window>

@@ -214,6 +214,15 @@ class Timers:
         before,after=int(before),int(after)
         if not config:
             raise RecordingError('Set up your provider account first.')
+        if not content_key and channel.get('epg_id'):
+            with self.store.connect() as db:
+                programme=db.execute('SELECT start,stop FROM programmes WHERE channel=? AND start<=? AND stop>? ORDER BY start DESC LIMIT 1',(str(channel['epg_id']),start,start)).fetchone()
+            if programme:
+                content_key='airing:'+hashlib.sha256(json.dumps([str(channel['epg_id']),programme['start'],programme['stop']]).encode()).hexdigest()
+        from .household import Household
+        household=Household(self.store)
+        if household.recording_conflict(channel['id'],start,stop,content_key):
+            raise RecordingError('This programme is already scheduled on the other household television.')
         if not (0<=before<=10800 and 0<=after<=10800 and 0<stop-start<=48*3600
                 and stop>now and start<=now+366*86400):
             raise RecordingError('Check the dates, times and recording padding.')
@@ -230,6 +239,9 @@ class Timers:
              'rule_id':str(rule_id),'content_key':str(content_key)}
         with self.store.connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            maintenance=db.execute("SELECT value FROM meta WHERE key='system_maintenance'").fetchone()
+            if maintenance and maintenance[0]=='rebooting':
+                raise RecordingError('The system is restarting. Schedule this recording after restart.')
             previous=db.execute('SELECT * FROM recordings WHERE account=? AND channel_id=? AND event_start=? AND event_stop=?',
                                 (row['account'],row['channel_id'],start,stop)).fetchone()
             rearm=bool(previous and previous['state'] in ('cancelled','failed','missed') and previous['bytes']==0)
@@ -583,25 +595,38 @@ class Capture(threading.Thread):
 
 
 class Recorder:
-    def __init__(self, timers, opener=urlopen):
-        self.timers=timers;self.workers={};self.opener=opener
+    def __init__(self, timers, opener=urlopen, household=None):
+        self.timers=timers;self.workers={};self.opener=opener;self.household=household
         timers.recover()
 
-    def tick(self, config, live_playing=False, stop_live=lambda:None, now=None, source_for=None, shared_live_channel=None):
+    def tick(self, config, live_playing=False, stop_live=lambda:None, now=None, source_for=None, shared_live_channel=None, shared_live_key=None):
         now=int(time.time()) if now is None else now
         for ident,worker in list(self.workers.items()):
             if not worker.is_alive():
                 worker.join();del self.workers[ident]
+                if self.household:self.household.release_recording(ident)
+                row=self.timers.get(ident)
+                if row and row['state']=='interrupted' and row['stop']>now:
+                    self.timers.update(ident,state='scheduled',message='Waiting to resume with a household provider reservation.')
             elif self.timers.get(ident)['state'] in ('cancelled','cancelling'):
                 worker.stop_event.set()
+            elif self.household and not self.household.recording_allowed(ident):
+                worker.stop_event.set()
+                self.timers.update(ident,message='Household reservation expired; stopping safely before reconnecting.')
         capacity=self.timers.options()['connections']
         shared_reserved=bool(shared_live_channel and any(str(w.row['channel_id'])==str(shared_live_channel) for w in self.workers.values()))
         for row in sorted(self.timers.list(('scheduled',)),key=lambda r:(-r.get('priority',0),r['start'])):
+            if self.household and row['start']<=now+30 and row['stop']>now:
+                same=str(row['channel_id'])==str(shared_live_channel) if shared_live_channel is not None else False
+                self.household.request_recording(row,capacity,shared_live_key if same else None)
             if row['stop']<=now:
                 self.timers.update(row['id'],state='partial' if row['bytes'] else 'missed',message='The timer ended while the box was unavailable.')
+                if self.household:self.household.release_recording(row['id'])
             elif row['start']<=now and len(self.workers)<capacity:
                 if row['account']!=account_id(config):
                     self.timers.update(row['id'],state='failed',message='The subscription changed. Create a new timer for the current account.')
+                    continue
+                if self.household and not self.household.recording_allowed(row['id']):
                     continue
                 same_source=shared_live_channel is not None and str(row['channel_id'])==str(shared_live_channel)
                 if live_playing and not same_source and not shared_reserved and len(self.workers)+1>=capacity:
@@ -619,3 +644,6 @@ class Recorder:
     def shutdown(self):
         for worker in self.workers.values():worker.stop_event.set()
         for worker in self.workers.values():worker.join(5)
+        if self.household:
+            for ident,worker in self.workers.items():
+                if not worker.is_alive():self.household.release_recording(ident)

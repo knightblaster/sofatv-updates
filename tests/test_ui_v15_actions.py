@@ -4,8 +4,8 @@ These are action/cancellation regressions, not a substitute for native journeys.
 """
 import ast
 from pathlib import Path
-import sys,types,unittest
-from unittest.mock import Mock
+import sys,time,types,unittest
+from unittest.mock import Mock,patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'addons/script.sofatv'))
 from resources.lib.ui_models import ActionGate,nearest_cell,GRID_ROWS,GRID_CELLS,GRID_SPAN
 from resources.lib.recording import RecordingError
@@ -15,6 +15,7 @@ SOURCE=Path(__file__).resolve().parents[1]/'addons/script.sofatv/resources/lib/u
 def body(name,scope):
  scope.setdefault('ControlCache',ControlCache)
  scope.setdefault('home_action',home_action)
+ scope.setdefault('time',time)
  tree=ast.parse(SOURCE.read_text());node=next(n for n in tree.body if getattr(n,'name',None)==name)
  module=ast.Module(body=[node],type_ignores=[]);exec(compile(ast.fix_missing_locations(module),str(SOURCE),'exec'),scope)
  return scope[name]
@@ -84,6 +85,14 @@ class PlaybackLifetimeTests(unittest.TestCase):
  def test_close_is_idempotent_and_populate_after_close_touches_no_controls(self):
   window,events=self.window();window.close();window.close();window.populate()
   self.assertEqual(events.count(('native-close',)),1);window.getControl.assert_not_called()
+ def test_close_timestamp_is_after_native_teardown_and_not_rewritten(self):
+  window,events=self.window()
+  def stamp():
+   self.assertEqual(events[-1],('native-close',));return 123_456
+  with patch('time.monotonic_ns',side_effect=stamp):window.close()
+  self.assertEqual(window.native_closed_ns,123_456)
+  with patch('time.monotonic_ns',side_effect=AssertionError('Idempotent close rewrote the native boundary')):window.close()
+  self.assertEqual(window.native_closed_ns,123_456)
  def test_transport_and_previous_channel_commands_follow_dialog_close(self):
   for ident,command in ((201,('timeshift-pause',)),(202,('go-live',)),(209,('timeshift-seek','-10')),(210,('timeshift-seek','10'))):
    window,events=self.window();window.dispatch_click(ident)

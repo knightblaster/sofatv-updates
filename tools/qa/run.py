@@ -84,7 +84,7 @@ class CaptureWindow:
     def observe(self,state,now):
         screen=state.get('screen');dialog=state.get('dialog_id');signature=capture_signature(state)
         modal=screen in ('SofaTVMenu.xml','SofaTVDetails.xml','SofaTVControls.xml')
-        known=screen in ('SofaTV.xml','SofaTVGuide.xml','SofaTVLibrary.xml') or modal
+        known=screen in ('SofaTV.xml','SofaTVGuide.xml','SofaTVLibrary.xml','SofaTVBrowse.xml') or modal
         topmost=(dialog==state.get('window_id') and state.get('window_topmost_modal') is True) if modal else (dialog in (0,9999) and state.get('window_topmost_modal') is False)
         valid=known and topmost and state.get('focus',0)>0 and state.get('focus_visible') is True and state.get('focus_enabled') is True
         if not valid:self.begin=self.previous=self.last_at=None;return False
@@ -98,9 +98,40 @@ def percentile(values,fraction):
     values=sorted(values);return values[max(0,min(len(values)-1,math.ceil(len(values)*fraction)-1))]
 
 
+def silence_test_audio(bridge,timeout=3):
+    """Confirm zero volume, then stable mute before any test navigation.
+
+    Kodi may deliver SetVolume's unmute asynchronously. Reapply mute after
+    observing zero and require two subsequent silent samples.
+    """
+    bridge.rpc('Application.SetVolume',{'volume':0})
+    deadline=time.monotonic()+max(.1,min(3,float(timeout)))
+    zero_seen=False;stable=0
+    while time.monotonic()<deadline:
+        audio=bridge.rpc('Application.GetProperties',{'properties':['muted','volume']})
+        if audio.get('volume')==0:
+            if not zero_seen or audio.get('muted') is not True:
+                # Zero volume makes this state-reset inaudible. Kodi can retain an
+                # internal mute flag while the audio engine has reset its state.
+                bridge.rpc('Application.SetMute',{'mute':False})
+                bridge.rpc('Application.SetMute',{'mute':True});zero_seen=True;stable=0
+            else:
+                stable+=1
+                if stable>=2:return audio
+        else:
+            if zero_seen:bridge.rpc('Application.SetVolume',{'volume':0})
+            zero_seen=False;stable=0
+        time.sleep(.1)
+    raise RuntimeError('The QA runtime could not confirm stable silent audio before navigation.')
+
+
 class Journey:
     def __init__(self,work,output,theme='normal',baseline=None):
-        self.work=marker(work);self.bridge=Bridge(work);self.output=Path(output).resolve();self.output.mkdir(parents=True,exist_ok=True)
+        self.work=marker(work);self.bridge=Bridge(work)
+        # User preference: every QA journey is silent, including navigation.
+        # The cold-start mute is seeded by prepare.py; reinforce it before input.
+        silence_test_audio(self.bridge)
+        self.output=Path(output).resolve();self.output.mkdir(parents=True,exist_ok=True)
         self.theme=theme;self.baseline=Path(baseline).resolve() if baseline else None
         self.fixture=json.loads((self.work/'fixture.json').read_text());self.checks=[];self.shots=[];self.samples=[];self.windows={}
         self.before=None;self.phase_events=[];self.started_at=time.monotonic();self.media_target=None
@@ -407,7 +438,12 @@ class Journey:
         restored=self.bridge.wait(lambda s:s.get('screen')=='SofaTVLibrary.xml' and s.get('focus')==600,controls=[900,713],stable=2)
         if grouped:
             assert restored['controls']['713']['visible'],'Cancelling More lost series context.'
-            self.key('back');restored=self.bridge.wait(lambda s:s['window_id']==self.windows['library'] and not s['controls'].get('713',{}).get('visible'),controls=[900,713])
+            self.key('back');restored=self.bridge.wait(lambda s:(
+                s.get('screen')=='SofaTVLibrary.xml' and s['window_id']==self.windows['library']
+                and s.get('dialog_id') in (0,9999) and s.get('focus')==selected
+                and s.get('focus_visible') is True and s.get('focus_enabled') is True
+                and s['controls'].get('713',{}).get('visible') is False
+                and s['controls'].get('900',{}).get('selected')==0),controls=[900,713],stable=2)
         assert restored['controls']['900'].get('selected')==0,'Library Back lost the selected row.'
         assert restored['focus']==(selected if grouped else 600),'Library Back lost its invoking control or group selection.'
         assert self.count_timers()==self.before,'Cancelled library flow changed recording entries.'
@@ -561,7 +597,7 @@ class Journey:
         self.visible_focus(restored);assert self.count_timers()==self.before
         return {'status_and_storage_details_reachable':True,'default_action_non_mutating':True,'back_restored_invoking_control':True}
     def focus_stress(self):
-        self.home();self.navigate(412,'SofaTV.xml');order=[401,403,409,404,405,412]
+        self.home();self.navigate(412,'SofaTV.xml');order=[401,403,409,404,419,405,412]
         for _ in range(3):
             for expected in order:
                 begin=time.monotonic();self.key('right',.01)

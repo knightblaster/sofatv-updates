@@ -5,30 +5,35 @@
 <control type="label" id="502"><left>264</left><top>298</top><width>1392</width><height>55</height><font>font27</font><textcolor>FFD6EF91</textcolor><label></label></control>
 <control type="textbox" id="503"><left>264</left><top>388</top><width>1388</width><height>300</height><font>font27</font><textcolor>FFC1CDD0</textcolor><label></label><autoscroll delay="6000" time="3000" repeat="10000">true</autoscroll></control>
 <control type="image" id="504"><left>1320</left><top>388</top><width>334</width><height>300</height><aspectratio>keep</aspectratio><texture></texture></control>
-<control type="button" id="510"><left>260</left><top>750</top><width>200</width><height>70</height>
- <label>Watch live</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+<control type="button" id="510"><left>260</left><top>750</top><width>270</width><height>70</height>
+ <label>Watch options</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
  <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
  <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
  <onleft>514</onleft><onright>511</onright><ondown>510</ondown><onup>510</onup></control>
-<control type="button" id="511"><left>476</left><top>750</top><width>270</width><height>70</height>
+<control type="button" id="511"><left>546</left><top>750</top><width>230</width><height>70</height>
  <label>Record</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
  <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
  <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
  <onleft>510</onleft><onright>512</onright><ondown>511</ondown><onup>511</onup></control>
-<control type="button" id="512"><left>762</left><top>750</top><width>240</width><height>70</height>
+<control type="button" id="512"><left>792</left><top>750</top><width>220</width><height>70</height>
  <label>Series rule</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
  <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
  <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
  <onleft>511</onleft><onright>513</onright><ondown>512</ondown><onup>512</onup></control>
-<control type="button" id="513"><left>1018</left><top>750</top><width>300</width><height>70</height>
- <label>Team / keyword</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+<control type="button" id="513"><left>1028</left><top>750</top><width>220</width><height>70</height>
+ <label>Rule options</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
  <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
  <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
- <onleft>512</onleft><onright>514</onright><ondown>513</ondown><onup>513</onup></control>
-<control type="button" id="514"><left>1434</left><top>750</top><width>220</width><height>70</height>
+ <onleft>512</onleft><onright>515</onright><ondown>513</ondown><onup>513</onup></control>
+<control type="button" id="515"><left>1264</left><top>750</top><width>240</width><height>70</height>
+ <label>Watchlist</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
+ <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
+ <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
+ <onleft>513</onleft><onright>514</onright><ondown>515</ondown><onup>515</onup></control>
+<control type="button" id="514"><left>1520</left><top>750</top><width>134</width><height>70</height>
  <label>Close</label><font>font27</font><textoffsetx>14</textoffsetx><align>center</align><scroll>false</scroll>
  <textcolor>FFF2F0E9</textcolor><focusedcolor>FF101A20</focusedcolor><disabledcolor>FF7A909A</disabledcolor>
  <texturefocus border="0">accent.png</texturefocus><texturenofocus border="0">panel.png</texturenofocus>
- <onleft>513</onleft><onright>510</onright><ondown>514</ondown><onup>514</onup></control>
+ <onleft>515</onleft><onright>510</onright><ondown>514</ondown><onup>514</onup></control>
 <control type="label" id="520"><left>264</left><top>847</top><width>1380</width><height>34</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label>Recording rules use your provider’s guide. No guide? Use a manual timer.</label></control>
 </controls></window>

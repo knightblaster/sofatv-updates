@@ -56,7 +56,7 @@ def seed(profile,work,scenario='standard',channels=12,days=1,epg_channels=48,rec
     if not 0<=recordings<=2000:raise ValueError('Use at most 2000 synthetic recordings.')
     at=int(time.time()) if at is None else int(at)
     if not 0<=int(port)<=65535:raise ValueError('Invalid loopback fixture port.')
-    store=Store(profile)
+    store=Store(profile);store.set_meta('active_profile','default')
     config={'server':'http://127.0.0.1:'+str(int(port)),'username':'qa','password':'qa','format':'ts'}
     store.save_config(config);store.take_commands()
     categories,catalog=fixture_catalog(channels,scenario)
@@ -74,13 +74,14 @@ def seed(profile,work,scenario='standard',channels=12,days=1,epg_channels=48,rec
         for channel in catalog[:6]:db.execute('INSERT INTO favourites VALUES(?)',(channel[0],))
     experience=Experience(store)
     with store.connect() as db:
-        for table in ('recent_channels','media_progress','channel_options','group_options'):
+        for table in ('recent_channels','media_progress','channel_options','group_options','profile_favourites','profile_preferences','profile_watchlist','profile_collections','collection_channels'):
             db.execute('DELETE FROM '+table)
+    for channel in catalog[:6]:experience.toggle_favourite(channel[0])
     for channel in reversed(catalog[:4]):experience.remember(channel[0])
     experience.set_prefs(timeshift=False,startup_last=False,large_text=False,high_contrast=False)
     timers=Timers(store);library=Library(store,timers)
     with store.connect() as db:
-        db.execute('DELETE FROM recordings');db.execute('DELETE FROM recording_library')
+        db.execute('DELETE FROM recordings');db.execute('DELETE FROM recording_library');db.execute('DELETE FROM recording_profile_state')
     drive=work/'recording-drive';drive.mkdir(parents=True,exist_ok=True,mode=0o700)
     timers.set_folder(drive);options=timers.options()
     media=Path(media).resolve() if media else None

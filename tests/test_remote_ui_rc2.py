@@ -13,7 +13,7 @@ ROOT=Path(__file__).resolve().parents[1]
 APP=ROOT/'addons/script.sofatv'
 sys.path.insert(0,str(APP))
 from resources.lib import shortcuts
-from resources.lib.ui_window import ModalRegistry
+from resources.lib.ui_window import ModalRegistry,HomeReturn
 import test_remote_rc2 as remote_fixture
 
 
@@ -33,11 +33,19 @@ class RemoteUIRouteTests(unittest.TestCase):
         namespace={'xbmc':types.SimpleNamespace(Monitor=type('Monitor',(),{}),executebuiltin=self.sent.append),
             'xbmcgui':types.SimpleNamespace(getCurrentWindowId=lambda:self.origin,getCurrentWindowDialogId=lambda:self.dialog),
             'time':types.SimpleNamespace(monotonic_ns=lambda:self.now),'json':json,'UI_COMMANDS':shortcuts.UI_COMMANDS,
-            'REMOTE_UI_COMMANDS':shortcuts.REMOTE_UI_COMMANDS,'MODALS':self.registry}
+            'REMOTE_UI_COMMANDS':shortcuts.REMOTE_UI_COMMANDS,'MODALS':self.registry,'HomeReturn':HomeReturn}
         for name in ('controls','guide','library'):namespace['show_'+name]=lambda store,n=name:self.modals.append((n,store))
         tree=ast.parse((APP/'resources/lib/television.py').read_text())
         node=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='HomeRefresh')
         exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<production HomeRefresh>','exec'),namespace)
+        window._closing=False;window._initializing=False;window._home_action_depth=0;window._home_native_pending=False;window.view='home'
+        window.home_focus=lambda:1101;window.getFocusId=lambda:1101
+        window.update_details=lambda:None
+        window._selectionScope=lambda:(window.generation,window.window_id,self.registry.home_epoch,window.ready,window._closing,getattr(window,'returning_home',False),window.view)
+        cls=next(n for n in tree.body if getattr(n,'name',None)=='Television')
+        helpers=[n for n in cls.body if getattr(n,'name',None) in ('_enter_home_action','_leave_home_action','_home_request_valid','_cancel_home_completion','_complete_home')]
+        exec(compile(ast.fix_missing_locations(ast.Module(body=helpers,type_ignores=[])),'<actual completion>','exec'),namespace)
+        for helper in helpers:setattr(window,helper.name,types.MethodType(namespace[helper.name],window))
         self.owner=namespace['HomeRefresh'](window)
 
     def service_request(self,command):
@@ -87,6 +95,7 @@ class RemoteUIRouteTests(unittest.TestCase):
         self.assertTrue(self.sent[-1].startswith('NotifyAll(SofaTV,SofaTV.OpenUI,'))
         self.assertTrue(self.owner.onNotification('SofaTV','Other.SofaTV.OpenUI',self.sent[-1].split(',',2)[2][:-1]))
         self.assertEqual(self.sent[-1],'ActivateWindow(13000)');accepted=list(self.sent)
+        self.props['sofatv.ui.ready']='true'  # Publisher validation after a native initialization completes.
         for key,value in (('sofatv.ui.ready',''),('sofatv.window','0'),('sofatv.window','13000)PlayMedia(injected)'),
                           ('sofatv.ui.generation',''),('sofatv.ui.generation','123|injected')):
             with self.subTest(key=key,value=value):
@@ -106,7 +115,8 @@ class RemoteUIRouteTests(unittest.TestCase):
         self.assertTrue(self.owner.onNotification('SofaTV','Other.SofaTV.OpenUI',wire.split(',',2)[2][:-1]))
         self.assertEqual(closed,[True]);self.assertEqual(len(self.sent),1,'Legacy Home must not activate over an owned doModal frame')
         self.origin=13000;self.registry.leave(token)
-        self.assertEqual(self.sent[-1],'ActivateWindow(13000)');self.assertEqual(self.props['sofatv.ui.ready'],'true')
+        self.assertEqual(len(self.sent),1,'Foreground Home must not be asynchronously reactivated');self.assertEqual(self.props['sofatv.ui.ready'],'true')
+        self.assertEqual(self.props['sofatv.ui.home_complete'],'12345|'+str(self.now-1))
 
     def test_font_retirement_drops_all_ui_commands_without_recovery_invoker(self):
         self.props['sofatv.ui.ready']='';self.props['sofatv.window']='';self.props['sofatv.ui.generation']=''
@@ -141,5 +151,43 @@ class RemoteUIRouteTests(unittest.TestCase):
         self.service.detach()
         self.assertFalse(self.service_request('home'));self.assertEqual(self.sent,[])
 
+
+
+
+class HomeInitializationTests(unittest.TestCase):
+    def test_native_refresh_during_oninit_is_deferred_until_controls_are_populated(self):
+        from test_ui_action_safety import method
+        events=[];props={};holder={}
+        window=types.SimpleNamespace(_lifecycle=threading.RLock(),resume_state=None,returning_home=False,generation='123',ready=False)
+        window.home=types.SimpleNamespace(clearProperty=lambda key:props.pop(key,None),setProperty=lambda key,value:props.__setitem__(key,value))
+        window.clearControlCache=lambda:events.append('controls')
+        window.apply_preferences=lambda:events.append('preferences')
+        window.populate_groups=lambda:events.append('groups')
+        def populate():
+            events.append('channels')
+            if events.count('channels')==1:
+                self.assertFalse(holder['monitor'].onNotification('SofaTV','Other.SofaTV.Refresh',''))
+                self.assertEqual(events,['controls','preferences','groups','channels'])
+                self.assertTrue(window._pending_refresh)
+                self.assertNotIn('sofatv.ui.ready',props)
+                self.assertEqual(props['sofatv.ui.initializing'],'123')
+        window.populate_channels=populate;window.home_focus=lambda:1101;window.setFocusId=lambda ident:events.append(('focus',ident))
+        window._guide_return_focus=types.MethodType(method('_guide_return_focus'),window)
+        namespace={'xbmc':types.SimpleNamespace(Monitor=type('Monitor',(),{}))}
+        tree=ast.parse((APP/'resources/lib/television.py').read_text());node=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='HomeRefresh')
+        exec(compile(ast.fix_missing_locations(ast.Module(body=[node],type_ignores=[])),'<HomeRefresh>','exec'),namespace)
+        holder['monitor']=namespace['HomeRefresh'](window)
+        method('onInit',{'xbmcgui':types.SimpleNamespace(getCurrentWindowId=lambda:13000)})(window)
+        self.assertEqual(events,['controls','preferences','groups','channels','groups','channels',('focus',1101)])
+        self.assertEqual(props['sofatv.ui.ready'],'true');self.assertFalse(window._initializing);self.assertNotIn('sofatv.ui.initializing',props)
+    def test_native_initialization_error_retires_callbacks_and_keeps_ready_unpublished(self):
+        from test_ui_action_safety import method
+        props={};window=types.SimpleNamespace(_lifecycle=threading.RLock(),resume_state=None,generation='123',ready=False)
+        window.home=types.SimpleNamespace(clearProperty=lambda key:props.pop(key,None),setProperty=lambda key,value:props.__setitem__(key,value))
+        window.clearControlCache=lambda:None;window.apply_preferences=lambda:None;window._cancel_home_completion=lambda:props.pop('sofatv.ui.home_complete',None)
+        def fail():raise RuntimeError('Synthetic native population failure')
+        window.populate_groups=fail
+        with self.assertRaises(RuntimeError):method('onInit',{'xbmcgui':types.SimpleNamespace(getCurrentWindowId=lambda:13000)})(window)
+        self.assertFalse(window.ready);self.assertFalse(window._initializing);self.assertNotIn('sofatv.ui.ready',props);self.assertNotIn('sofatv.ui.initializing',props)
 
 if __name__=='__main__':unittest.main()

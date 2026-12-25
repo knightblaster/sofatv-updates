@@ -26,20 +26,24 @@ def button(ident,x,y,w,text,left,right,down=100,up=None,height=62,font='font27',
  <onleft>{left}</onleft><onright>{right}</onright><ondown>{down}</ondown><onup>{up}</onup>{visible}</control>'''
 def begin(default=200,background=True,dialog=False):
  return ['<?xml version="1.0" encoding="UTF-8"?><window'+(' type="dialog"' if dialog else '')+'><defaultcontrol>'+str(default)+'</defaultcontrol><coordinates><system>1</system></coordinates><controls>']+([image(0,0,1920,1080,'background')] if background else [])
-def header(title='YOUR CHANNELS. ONE REMOTE.'):
+def header(title='YOUR CHANNELS. ONE REMOTE.  2.0 RC1'):
  return [label(1,72,42,400,65,'sofa[COLOR FFD6EF91]tv[/COLOR]','font60'),label(2,76,114,960,35,title,'font13','FFC1CDD0'),
  label(3,1560,50,280,55,'$INFO[System.Time]','font37',extra='<align>right</align>'),label(4,1190,114,650,35,'$INFO[System.Date]','font13','FFC1CDD0','<align>right</align>'),image(72,172,1776,2,'line')]
 def save(name,controls):
  (XML/name).write_text('\n'.join(controls+['</controls></window>']),encoding='utf-8')
 def list_control(ident,x,y,width,height,left,right,up,down,rowheight=96):
- titlewidth=width-180
- normal=f'''<control type="label"><left>18</left><top>5</top><width>{titlewidth}</width><height>48</height><font>font32</font><textcolor>FFF2F0E9</textcolor><label>$INFO[ListItem.Label]</label></control><control type="label"><left>20</left><top>54</top><width>{width-40}</width><height>33</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label>$INFO[ListItem.Label2]</label></control>'''
+ thumb_width=round((rowheight-16)*16/9);normal=''
+ normal+=f'<control type="image"><left>18</left><top>8</top><width>{thumb_width}</width><height>{rowheight-16}</height><aspectratio>keep</aspectratio><texture>$INFO[ListItem.Art(thumb)]</texture><visible>!String.IsEmpty(ListItem.Art(thumb))</visible></control>'
+ for with_art in (False,True):
+  inset=18+thumb_width+18 if with_art else 18
+  visible=('!' if with_art else '')+'String.IsEmpty(ListItem.Art(thumb))'
+  normal+=f'<control type="label"><left>{inset}</left><top>5</top><width>{width-inset-20}</width><height>48</height><font>font32</font><textcolor>FFF2F0E9</textcolor><label>$INFO[ListItem.Label]</label><visible>{visible}</visible></control><control type="label"><left>{inset+2}</left><top>54</top><width>{width-inset-22}</width><height>33</height><font>font20_title</font><textcolor>FFC1CDD0</textcolor><label>$INFO[ListItem.Label2]</label><visible>{visible}</visible></control>'
  return f'''<control type="list" id="{ident}"><left>{x}</left><top>{y}</top><width>{width}</width><height>{height}</height><onleft>{left}</onleft><onright>{right}</onright><onup>{up}</onup><ondown>{down}</ondown><scrolltime>70</scrolltime>
  <itemlayout width="{width}" height="{rowheight}">{normal}</itemlayout><focusedlayout width="{width}" height="{rowheight}"><control type="image"><width>{width}</width><height>{rowheight-4}</height><texture>selection.png</texture></control><control type="image"><width>5</width><height>{rowheight-4}</height><texture>accent.png</texture><visible>Control.HasFocus({ident})</visible></control><control type="image"><width>{width}</width><height>3</height><texture>white.png</texture><visible>Control.HasFocus({ident}) + String.IsEqual(Window(Home).Property(sofatv.high_contrast),true)</visible></control>{normal}</focusedlayout></control>'''
 
 # Home / live channel browser, with predictable visible actions.
 x=begin(1101)+header();x+=['<control type="group"><visible>!String.IsEqual(Window.Property(sofatv.setup),true)</visible>']
-nav=[(412,72,180,'Home'),(401,268,180,'Live TV'),(403,464,180,'Guide'),(409,660,230,'Library'),(404,906,180,'Search'),(405,1658,190,'Settings')]
+nav=[(412,72,180,'Home'),(401,268,180,'Live TV'),(403,464,180,'Guide'),(409,660,230,'Library'),(404,906,180,'Search'),(419,1102,220,'Your TV'),(405,1658,190,'Settings')]
 for i,(ident,left,width,title) in enumerate(nav):x.append(button(ident,left,201,width,title,nav[i-1][0],nav[(i+1)%len(nav)][0],1101))
 x+=['<control type="group"><visible>!String.IsEqual(Window.Property(sofatv.section),home)</visible>']
 x+=[label(301,420,291,860,66,'Welcome home','font45'),label(302,423,361,850,40,'Pick up where you left off.','font20_title','FFC1CDD0'),label(6,76,312,300,35,'YOUR TELEVISION','font13','FFC1CDD0'),image(1318,312,2,555,'line')]
@@ -55,7 +59,7 @@ x+=['</control>','<control type="group"><visible>String.IsEqual(Window.Property(
 x+=[label(1250,72,282,1776,60,'Welcome home','font45'),label(1251,76,340,1768,36,'Your channels and recordings, together.','font20_title','FFC1CDD0')]
 rails=[(1100,72,420,1101,1101,412,1102),(1101,998,420,1100,1100,412,1103),(1102,72,670,1103,1103,1100,415),(1103,998,670,1102,1102,1101,415)]
 for i,(ident,left,top,prev,nextid,up,down) in enumerate(rails):
- x.append(label(1200+i,left,top-40,850,36,['Continue Watching','Favourite channels','On Now','Coming up'][i],'font27'))
+ x.append(label(1200+i,left,top-40,850,36,['Continue watching','Favourite channels','On now','Coming up'][i],'font27'))
  x.append(f'<control type="list" id="{ident}"><left>{left}</left><top>{top}</top><width>850</width><height>176</height><orientation>horizontal</orientation><onleft>{prev}</onleft><onright>{nextid}</onright><onup>{up}</onup><ondown>{down}</ondown><scrolltime>90</scrolltime>')
  for focused in (False,True):
   tag='focusedlayout' if focused else 'itemlayout'
@@ -73,13 +77,13 @@ for args in [(415,420,180,'Watch',421,416),(416,612,180,'Details',415,417),(417,
  ident,left,width,title,prev,nextid=args;x.append(button(ident,left,891,width,title,prev,nextid,1102,1102,height=60))
 x.append(button(421,1364,891,484,'Help / status',418,415,1102,1102,height=60))
 x+=['</control>','<control type="group"><visible>String.IsEqual(Window.Property(sofatv.setup),true)</visible>']
-x+=[label(20,110,265,1000,150,'A little setup.[CR]Then, feet up.','font60'),textbox(21,116,455,990,150,'Scan the code with your phone.[CR]Enter your provider details once, then pick up the remote.','font32'),label(22,116,625,1050,55,'$INFO[Window(Home).Property(sofatv.address)]','font37','FFD6EF91'),label(23,116,698,1000,60,'Setup code: $INFO[Window(Home).Property(sofatv.code)]','font45'),textbox(24,116,780,980,70,'Phone and TV must use the same home network.[CR]No address? Choose Wi-Fi / network setup below.','font20_title'),image(1290,275,500,500,'white','<visible>!String.IsEmpty(Window(Home).Property(sofatv.qr))</visible>'),'<control type="image"><left>1306</left><top>291</top><width>468</width><height>468</height><aspectratio>keep</aspectratio><texture>$INFO[Window(Home).Property(sofatv.qr)]</texture><visible>!String.IsEmpty(Window(Home).Property(sofatv.qr))</visible></control>',textbox(26,1290,390,500,300,'Connect this box first.[CR][CR]Choose Wi-Fi / network setup, or plug in Ethernet.','font32',extra='<visible>String.IsEmpty(Window(Home).Property(sofatv.qr))</visible>'),label(25,1288,792,510,60,'Your sofa is waiting.','font32','FFC1CDD0','<align>center</align>'),button(411,116,872,380,'Wi-Fi / network setup',420,406,406),button(406,514,872,260,'New setup code',411,408,411),button(407,1658,201,190,'Close',420,411,411,visible='<visible>String.IsEqual(Window(Home).Property(sofatv.configured),true)</visible>'),button(408,792,872,430,'Enter with remote',406,420,411),button(420,1240,872,550,'Get ready · setup checklist',408,411,411)]
-x+=['</control>',image(72,967,1776,2,'line'),label(30,76,987,1120,40,'$INFO[Window(Home).Property(sofatv.status)]','font13','FFC1CDD0'),label(31,1210,987,630,40,'Arrows move     OK select     Back return','font13','FFC1CDD0','<align>right</align>')];save('SofaTV.xml',x)
+x+=[label(20,110,265,1000,150,'A little setup.[CR]Then, feet up.','font60',extra='<visible>!String.IsEqual(Window.Property(sofatv.pair_mode),companion)</visible>'),label(27,110,265,1000,150,'Your phone.[CR]Your TV.','font60',extra='<visible>String.IsEqual(Window.Property(sofatv.pair_mode),companion)</visible>'),textbox(21,116,455,990,150,'Scan the code with your phone.[CR]Enter your provider details once, then pick up the remote.','font32'),label(22,116,625,1050,55,'$INFO[Window(Home).Property(sofatv.address)]','font37','FFD6EF91'),label(23,116,698,1000,60,'Setup code: $INFO[Window(Home).Property(sofatv.code)]','font45'),textbox(24,116,780,980,70,'Phone and TV must use the same home network.[CR]No address? Choose Wi-Fi / network setup below.','font20_title'),image(1290,275,500,500,'white','<visible>!String.IsEmpty(Window(Home).Property(sofatv.qr))</visible>'),'<control type="image"><left>1306</left><top>291</top><width>468</width><height>468</height><aspectratio>keep</aspectratio><texture>$INFO[Window(Home).Property(sofatv.qr)]</texture><visible>!String.IsEmpty(Window(Home).Property(sofatv.qr))</visible></control>',textbox(26,1290,390,500,300,'Connect this box first.[CR][CR]Choose Wi-Fi / network setup, or plug in Ethernet.','font32',extra='<visible>String.IsEmpty(Window(Home).Property(sofatv.qr))</visible>'),label(25,1288,792,510,60,'Your sofa is waiting.','font32','FFC1CDD0','<align>center</align>'),button(411,116,872,380,'Wi-Fi / network setup',420,406,406),button(406,514,872,260,'New setup code',411,408,411),button(407,1658,201,190,'Close',420,411,411,visible='<visible>String.IsEqual(Window(Home).Property(sofatv.configured),true)</visible>'),button(408,792,872,430,'Enter with remote',406,420,411,visible='<visible>!String.IsEqual(Window.Property(sofatv.pair_mode),companion)</visible>'),button(420,1240,872,550,'Get ready · setup checklist',408,411,411)]
+x+=['</control>',image(72,967,1776,2,'line'),label(30,76,987,1120,40,'$INFO[Window(Home).Property(sofatv.status)]','font13','FFC1CDD0'),label(31,1210,987,630,40,'Arrows move · OK select · Back','font13','FFC1CDD0','<align>right</align>')];save('SofaTV.xml',x)
 
 # Branded options sheet; arbitrary list sizes stay native/virtualized.
 x=begin(900,background=False,dialog=True)+[image(0,0,1920,1080,'black','<colordiffuse>DDFFFFFF</colordiffuse>'),image(48,32,1824,1008,'background')]+header('YOUR BOX, YOUR WAY')
-x+=[label(301,72,206,1776,72,'Settings','font45'),textbox(302,76,288,1768,90,'','font27',extra='<autoscroll delay="6000" time="3000" repeat="10000">true</autoscroll>'),list_control(900,72,412,1198,400,901,901,900,900,rowheight=100),
-    image(1318,412,2,400,'line'),label(303,1364,414,478,110,'','font32'),textbox(304,1368,538,468,274,'','font27',extra='<autoscroll delay="6000" time="3000" repeat="10000">true</autoscroll>'),
+x+=[label(301,72,206,1776,72,'Settings','font45'),textbox(302,76,288,1768,90,'','font27',extra='<autoscroll delay="6000" time="3000" repeat="10000">true</autoscroll>'),list_control(900,72,412,1058,400,901,901,900,900,rowheight=100),
+    image(1174,412,2,468,'line','<visible>!String.IsEqual(Window.Property(sofatv.confirmation),true)</visible>'),textbox(303,1220,414,622,104,'','font32','FFF2F0E9',extra='<autoscroll delay="6000" time="3000" repeat="10000">true</autoscroll>'),textbox(304,1224,530,612,350,'','font27',extra='<autoscroll delay="6000" time="3000" repeat="10000">true</autoscroll>'),
     label(305,76,917,1400,45,'Arrows choose · OK select · Back cancel','font20_title','FFC1CDD0'),button(901,1588,909,260,'Back',900,900,900,900,height=64)]
 save('SofaTVMenu.xml',x)
 
@@ -106,6 +110,7 @@ for i,(ident,left,width,title) in enumerate(tabs):x.append(button(ident,left,201
 x+=[label(301,72,282,1170,58,'Your recordings','font37'),label(302,76,342,1170,35,'','font20_title'),list_control(900,72,397,1198,456,605,600,700,600,rowheight=114),textbox(309,95,422,1135,360),image(1318,300,2,565,'line'),label(303,1364,316,478,100,'','font37'),textbox(304,1368,430,468,385,extra='<autoscroll delay="6000" time="3000" repeat="10000">true</autoscroll>')]
 x+=[label(305,1368,840,468,36,'','font20_title','FFD6EF91'),label(306,1368,877,468,32,'','font20_title','FFC1CDD0'),
  '<control type="image" id="308"><left>1368</left><top>916</top><width>468</width><height>8</height><texture>selection.png</texture></control>',
+ '<control type="image" id="310"><left>1368</left><top>625</top><width>468</width><height>190</height><aspectratio>keep</aspectratio><texture></texture></control>',
  '<control type="progress" id="307"><left>1368</left><top>916</top><width>468</width><height>8</height><texturebg>selection.png</texturebg><lefttexture></lefttexture><midtexture>accent.png</midtexture><righttexture></righttexture><overlaytexture></overlaytexture></control>']
 # Main list stays four whole rows; footer has two clear action groups.
 nav=[(607,72,246,'Resume'),(608,334,246,'Keep'),(609,596,246,'Delete'),(600,858,246,'More'),(712,1120,350,'Group by series'),(713,1486,362,'All recordings')]
@@ -116,7 +121,7 @@ save('SofaTVLibrary.xml',x)
 
 # Programme details: direct actions, not nested long-press menus.
 x=begin(510,background=False,dialog=True);x+=[image(0,0,1920,1080,'black','<colordiffuse>CCFFFFFF</colordiffuse>'),image(210,160,1500,760,'panel'),label(501,260,204,1400,80,'','font45'),label(502,264,298,1392,55,'','font27','FFD6EF91'),textbox(503,264,388,1388,300,'','font27',extra='<autoscroll delay="6000" time="3000" repeat="10000">true</autoscroll>'),'<control type="image" id="504"><left>1320</left><top>388</top><width>334</width><height>300</height><aspectratio>keep</aspectratio><texture></texture></control>']
-nav=[(510,260,200,'Watch live'),(511,476,270,'Record'),(512,762,240,'Series rule'),(513,1018,300,'Team / keyword'),(514,1434,220,'Close')]
+nav=[(510,260,270,'Watch options'),(511,546,230,'Record'),(512,792,220,'Series rule'),(513,1028,220,'Rule options'),(515,1264,240,'Watchlist'),(514,1520,134,'Close')]
 for i,(ident,left,width,title) in enumerate(nav):x.append(button(ident,left,750,width,title,nav[i-1][0],nav[(i+1)%len(nav)][0],ident,ident,height=70))
 x+=[label(520,264,847,1380,34,'Recording rules use your provider’s guide. No guide? Use a manual timer.','font20_title','FFC1CDD0')];save('SofaTVDetails.xml',x)
 
@@ -129,6 +134,17 @@ x+=[image(72,670,1776,360,'background'),image(72,670,1776,3,'accent'),label(301,
 buttons=[(209,'← 10 sec'),(201,'Pause / resume'),(210,'10 sec →'),(202,'Go Live'),(203,'Record'),(213,'More'),(212,'Close')]
 for i,(ident,title) in enumerate(buttons):x.append(button(ident,102+i*244,926,228,title,buttons[i-1][0],buttons[(i+1)%len(buttons)][0],ident,ident,height=66,font='font27'))
 save('SofaTVControls.xml',x)
+
+# Cached collection browser: six whole rows and explicit, stable action targets.
+x=begin(900)+header('YOUR COLLECTION · FIND YOUR NEXT WATCH')
+x+=[label(301,72,211,1776,68,'Your collection','font45'),label(302,76,291,1768,42,'','font20_title'),
+ list_control(900,72,370,1198,528,605,600,710,600,rowheight=88),textbox(309,100,420,1128,360),
+ image(1318,370,2,528,'line'),label(303,1364,370,478,128,'','font37'),textbox(304,1368,510,468,308,'','font27'),label(305,1368,838,468,58,'','font20_title','FFD6EF91')]
+nav=[(600,72,240,'Open'),(601,328,240,'Options'),(604,584,240,'Search'),(603,840,240,'Refresh'),(710,1096,220,'← Previous'),(711,1332,220,'Next →'),(605,1588,260,'Back')]
+for i,(ident,left,width,title) in enumerate(nav):x.append(button(ident,left,951,width,title,nav[i-1][0],nav[(i+1)%len(nav)][0],900,900,height=66))
+x+=[label(790,76,1030,1768,34,'Arrows move · OK open · Back returns to the previous screen','font20_title','FFC1CDD0')]
+x+=['<control type="group"><visible>String.IsEqual(Window.Property(sofatv.loading),true)</visible>',image(104,650,1080,26,'muted'),image(104,707,760,26,'muted'),image(104,764,960,26,'muted'),'</control>']
+save('SofaTVBrowse.xml',x)
 
 # A real large-text font set uses Kodi's supported font selector.
 fontfile=ROOT/'addons/skin.sofatv/xml/Font.xml';tree=ET.parse(fontfile);fonts=tree.getroot()

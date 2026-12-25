@@ -1,27 +1,21 @@
-# SofaTV 1.5 RC2 scope and acceptance
+# SofaTV 2.0 feature scope
 
-The 1.0 RC1 functions remain available. This table tracks the additional UI/QA work authorized for 1.5. Code in a candidate is not physical qualification; exact current evidence is recorded in VALIDATION.md and release JSON assets.
-
-| Area | Implemented software | Required acceptance |
+| Area | Implemented software | Qualification or boundary |
 | --- | --- | --- |
-| Home | Four simultaneous rails, cached logos/text fallbacks, actionable empty cards, stable item selection, persistent navigation | Native journeys and all themes; favourite/resume within three selection steps excluding list movement; actual TV-distance review |
-| Player | Compact controls, More menu, native replay/recording position, explicit live/pause/replay labels and captured-buffer information | Real pause/seek/Go Live, honest live timeline availability, no extra provider stream; physical codec/audio/CEC testing |
-| Library | Global local grouping, metadata-only episode labels, progress/watched/keep, storage/verified/pending badges, contextual actions and separate deletion scope | Group/member Back preservation, no unintended deletes or duplicate actions, real drive removal/full/replacement; cloud inventory cap is 2,000 |
-| Guide | Preserved time anchor, event/budget badges, basic-remote hints, selected-event restoration, day/group navigation | Native vertical/time paging and cancellation; provider metadata/mapping and large-list Pi performance |
-| Scheduling | D-pad date/time/day/duration pickers, review before commit, series/keyword/weekly/manual flows, conflict choices, repeat guards | Exact one-timer creation, Cancel changes nothing, correct timezone/padding and a multi-hour sports capture |
-| Settings/setup/recovery | Branded dialogs, setup checklist, Help / status actions, Settings PIN guard, larger text/contrast and broad-script body font | Unconfigured/offline/missing-data states, Unicode/long text, no focus on hidden controls, both remotes/TVs |
-| QA automation | Guarded synthetic provider/profile, native remote journeys, ancestor visibility/focus checks, masked screenshot comparison and CI | Reviewed baselines; meaningful visible/actions assertions; test bridge excluded from app/image; exact tested build recorded |
-| Performance/endurance | Batched local inventory, SQL grouping/Continue filtering, metadata-only cloud group headers, host benchmark and bounded soak runner | Pi focus ≤100 ms and cached screens ≤500 ms are proposed release targets, not achieved claims; seven-day physical soak remains required |
-| Diagnostics/release | Bounded local schema-filtered events, redacted export, signed Stable/Beta app OTA and rollback | Physical upgrade/rollback/power interruption, protected-work deferral, artifact/secret checks and anonymous signed-feed verification |
+| TV interface | Native Home, customizable rows/shortcuts, cached browsers, stable focus, nested Back/Home, large text/high contrast | Actual TV viewing distance and both remotes require physical checks |
+| Responsiveness | Background network work, paged lists, indexed discovery, bounded artwork, direct remote notifications | 100 ms feedback / 500 ms cached-screen goals require Pi measurements; desktop QA includes transport overhead |
+| Replay | Growing HLS EVENT with stable origin, live pause/seek, pinned media, one producer | USB required; at pressure capture stops and replay is retained until explicit Go Live |
+| Household state | Explicit two-box pairing; profile preferences, favourites, history, watchlists, collections and schedules | Both boxes must be reachable on the LAN; latest revision wins settings conflicts; credentials/PINs never sync |
+| Household DVR | Recording host visible, shared reservations, duplicate capture prevention, provider leases and renewal | Coordinator's configured limit controls total; coordinator outages fail closed for new captures |
+| Sports | Team/league text matching, event-ID dedupe/retiming and identified end-time extension, padding/manual Extend | Actual reliable EPG/event identity needed; no external live-score feed or guaranteed overtime detection |
+| Discovery | Indexed guide/local/cloud/provider search, watchlist and typed results | Cached metadata; missing provider catalogues require explicit refresh |
+| Channels | Hide, rename, reorder, number, group visibility and custom collections | Edits scoped to profile/account and sync with paired box |
+| Recordings/cloud | Paged inventory over 2,000, verified segment playback, offline summaries, optional thumbnails/cache, resumed downloads | USB capture then upload; cloud is not a live recording destination and does not replace the USB buffer |
+| Phone | Pairing, persistent authenticated sessions, guide/search/scheduling/settings/health | Same home network; no credential-read API, Internet control service or push connection |
+| Profiles | Separate viewing state; channel/category/rating/unrated restrictions and PIN-controlled changes | Requires usable ratings for age-based filtering; block unrated for conservative enforcement; each box sets its own PIN |
+| Provider archives/VOD | Xtream movie/series/episode caches, catch-up and Restart TV adapter | Only advertised archive windows; provider clock/timezone and connection allowance must be usable |
+| App OTA | Ed25519 trust, signed SHA256 payload, channel polling, staged activation/health rollback and idle install policy | No inbound push; checks about every 15 minutes or manually |
+| System OTA | Dedicated selector + two independent system slots, signed inactive-slot writes/readback, one-time tryboot, health commit and previous-system trial | New image required; physical boot/power-loss/rollback tests open; EEPROM excluded |
+| Reliability | Host functional/fault tests, native rendered UI and fixed-budget memory evidence | Seven-day real-Pi soak and 4K/audio/CEC/Wi-Fi/USB/power-loss matrix remain mandatory before stable promotion |
 
-## Release status
-
-Use **v1.5.0-rc.2** with numeric app **1.4.92** as a prerelease. Keep stable Latest on 0.3.0. Higher candidates can use 1.4.93; stable 1.5.0 sorts above every such candidate. No unresolved critical/major issue in a supported configuration may be hidden by changing the version label. Physical gates and the seven-day run remain open until actual evidence exists.
-
-## Deliberate limits
-
-Live replay is a bounded frozen window; EOF/pressure may return to live. Sports padding/extension is manual. Series/new-only matching needs provider metadata. Cloud-only playback is not an independent recorder. Cloud group headers use at most 2,000 cached summaries. Favourites/resume/connection budgets are per box. The card's system partition stays 2 GiB; use USB for video. OS/firmware/helper/FFmpeg updates are separate. No VOD/catch-up, multiview, household coordinator or other hardware port is implied by 1.5.
-
-Legacy/imported recordings can have seeking limits. A single long TS part can reset to its beginning after an apparent seek, and older HLS recordings that reset timestamps in every part can reach EOF when resuming or seeking. Keep those recordings and test from the beginning before relying on resume. This candidate preserves their video; new HLS capture uses continuous timestamps and normal approximately 15-second parts, with native evidence recorded separately.
-
-RC2 corrects the test startup configuration, preserves the official ARM allocator profile, adds persistent remote/screen delivery, prompt modal reference release and a fixed, sustained memory regression gate. Exact measured scope and physical limits are recorded in MEMORY.md and VALIDATION.md.
+Multiview, voice control and commercial skipping are outside this release scope.

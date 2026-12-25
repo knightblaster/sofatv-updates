@@ -28,7 +28,7 @@ def visible_conditions(root):
 
 def current_xml(info):
     probes=(('SofaTVMenu.xml',901),('SofaTVControls.xml',201),('SofaTVDetails.xml',510),
-            ('SofaTVLibrary.xml',700),('SofaTVGuide.xml',3001),('SofaTV.xml',1250))
+            ('SofaTVBrowse.xml',790),('SofaTVLibrary.xml',700),('SofaTVGuide.xml',3001),('SofaTV.xml',1250))
     for name,ident in probes:
         if info.get('Control.GetLabel('+str(ident)+')',''):return name
     return None
@@ -39,8 +39,8 @@ def state(ids):
         'params':{'properties':['currentwindow','currentcontrol']}}))).get('result',{})
     wid=raw.get('currentwindow',{}).get('id',0)
     ids=[v for v in ids[:200] if isinstance(v,int) and 1<=v<=999999]
-    labels=['System.CurrentControlId','Window.Property(sofatv.section)','Window.Property(sofatv.setup)']
-    labels.extend('Control.GetLabel('+str(v)+')' for v in (901,201,510,700,3001,1250))
+    labels=['System.CurrentControlId','Window.Property(sofatv.section)','Window.Property(sofatv.setup)','Window.Property(sofatv.loading)']
+    labels.extend('Control.GetLabel('+str(v)+')' for v in (901,201,510,790,700,3001,1250))
     property_keys=('configured','running','status','current-channel','current-recording','buffer-status','playback-timeline','high_contrast')
     labels.extend('Window(Home).Property(sofatv.'+key+')' for key in property_keys)
     def control_labels(ident):
@@ -79,7 +79,7 @@ def state(ids):
             'window_label':raw.get('currentwindow',{}).get('label',''),
             'screen':filename,'focus':focus,'focus_label':raw.get('currentcontrol',{}).get('label',''),
             'selected_label':info.get('Container('+str(focus)+').ListItem.Label',''),
-            'section':info.get('Window.Property(sofatv.section)',''),'setup':info.get('Window.Property(sofatv.setup)',''),
+            'section':info.get('Window.Property(sofatv.section)',''),'setup':info.get('Window.Property(sofatv.setup)',''),'loading':info.get('Window.Property(sofatv.loading)',''),
             'controls':{},'properties':{key:info.get('Window(Home).Property(sofatv.'+key+')','') for key in property_keys}}
     for ident in ids:
         own_visible=xbmc.getCondVisibility('Control.IsVisible('+str(ident)+')')

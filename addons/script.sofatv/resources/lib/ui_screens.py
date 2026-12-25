@@ -111,8 +111,8 @@ def add_rule(store,channel,programme=None,kind='series'):
     padding=choose_padding()
     if padding is None:return
     keyword=''
-    if kind=='keyword':
-        keyword=prompt(title,'Team or words to record')
+    if kind in ('keyword','team','league'):
+        keyword=prompt(title,{'keyword':'Words to record','team':'Team name to record','league':'League name to record'}[kind])
         if not keyword:return
         title=keyword
     new_only=False
@@ -154,10 +154,12 @@ class ProgrammeDetails(ControlCache,xbmcgui.WindowXMLDialog):
         self.getControl(504).setVisible(bool(artwork))
         self.getControl(503).setWidth(1010 if artwork else 1388)
         if artwork:self.getControl(504).setImage(artwork)
+        self.getControl(510).setLabel('Watch options' if p else 'Watch live')
         self.getControl(511).setLabel('Record event' if p else 'Record now')
         available=not p or p['stop']>time.time()
         self.getControl(511).setEnabled(available);self.getControl(512).setEnabled(bool(p and available))
         self.setFocusId(510)
+        MODALS.initialized(self)
     @home_action
     def onClick(self,ident):
         if not getattr(self,'ready',False):return
@@ -167,7 +169,7 @@ class ProgrammeDetails(ControlCache,xbmcgui.WindowXMLDialog):
         finally:self.gate.busy=False
     def dispatch_click(self,ident):
         if ident==510:
-            self.close();self.store.command('play',self.channel['id'])
+            self.watch_options()
         elif ident==511:
             if self.programme:
                 if schedule_programme(self.store,self.channel,self.programme):self.close()
@@ -176,8 +178,34 @@ class ProgrammeDetails(ControlCache,xbmcgui.WindowXMLDialog):
         elif ident==512:
             if add_rule(self.store,self.channel,self.programme):self.close()
         elif ident==513:
-            if add_rule(self.store,self.channel,self.programme,'keyword'):self.close()
+            chosen=select('Recording rule',['Team','League','Title or description keyword'])
+            if chosen>=0 and add_rule(self.store,self.channel,self.programme,('team','league','keyword')[chosen]):self.close()
+        elif ident==515:
+            Experience(self.store).set_watchlist('channel',self.channel['id'],title=self.channel['name']);notify('Channel added to your watchlist')
         elif ident==514:self.close()
+    def watch_options(self):
+        if not self.programme:
+            self.close();self.store.command('play',self.channel['id']);return
+        from .provider_media import ProviderMedia
+        status=ProviderMedia(self.store).catchup_status(self.channel['id'],self.programme['start'],self.programme['stop'])
+        available=status.get('available') is True
+        label=status.get('action') if available else 'Restart / catch-up unavailable'
+        selected=select('Watch options',['Watch live',label,'Refresh archive availability'],
+            details=['Tune this channel at its current live position.',status.get('message',''),
+                     'Ask the provider for its advertised archive window and clock. This runs in the background.'],
+            description=self.programme.get('title',self.channel['name'])+'[CR]Archive support depends on your provider. Back returns without starting playback.')
+        if selected==0:
+            self.close();self.store.command('play',self.channel['id'])
+        elif selected==1:
+            # The service checks the current provider, clock, window and profile
+            # again; the GUI only supplies the selected guide event identity.
+            if not available:error(status.get('message') or 'This programme is not available in the provider archive.');return
+            try:Experience(self.store).assert_playable('channel',self.channel['id'])
+            except ValueError as exc:error(str(exc));return
+            payload={'channel_id':str(self.channel['id']),'start':int(self.programme['start']),'stop':int(self.programme['stop'])}
+            self.close();self.store.command('play-catchup',json.dumps(payload))
+        elif selected==2:
+            self.store.command('refresh-provider-library',json.dumps({'kind':'catchup'}));notify('Refreshing archive availability in the background')
     @home_action
     def onAction(self,action):
         if not getattr(self,'ready',False):return
@@ -211,6 +239,7 @@ class GuideWindow(ControlCache,xbmcgui.WindowXML):
             index=next((i for i,c in enumerate(all_channels) if c['id']==self.channel_id),0)
             self.offset=(index//GRID_ROWS)*GRID_ROWS;self.focused_row=index%GRID_ROWS
         self.populate()
+        MODALS.initialized(self)
     def close(self):
         if getattr(self,'_closing',False):return
         self._closing=True;self.ready=False
@@ -359,9 +388,11 @@ class RecordingLibrary(ControlCache,xbmcgui.WindowXML):
         self.grouping=True;self.group_key=None;self.group_title='';self.parent_selection=None;self.gate=ActionGate(.15);self._populating=False;self.ready=False
         self.timers=Timers(store);self.cloud=Cloud(store,self.timers);self.library=Library(store,self.timers,self.cloud)
         self.remote=CloudLibrary(self.cloud);self.experience=Experience(store)
+        self.grouping=not self.experience.profiles.restricted(self.experience.profile())
     def onInit(self):
         self.clearControlCache()
-        self.ready=True;self.window_id=xbmcgui.getCurrentWindowId();self.populate();self.setFocusId(900 if self.rows else 606)
+        self.ready=True;self.window_id=xbmcgui.getCurrentWindowId();self.populate();self.setFocusId(900 if self.rows else self.empty_focus())
+        MODALS.initialized(self)
     def close(self):
         if getattr(self,'_closing',False):return
         self._closing=True;self.ready=False
@@ -374,22 +405,21 @@ class RecordingLibrary(ControlCache,xbmcgui.WindowXML):
         try:return self._populate(wanted,reset)
         finally:self._populating=False
     def _populate(self,wanted=None,reset=False):
-        control=self.getControl(900);old=self.selected() if self.rows else None
-        old_key=wanted or (self.row_key(old) if old else None);old_pos=control.getSelectedPosition()
+        control=self.getControl(900);old_pos=self.paintPositions({900:len(self.rows)}).get(900,-1)
+        old=self.rows[old_pos] if 0<=old_pos<len(self.rows) else None
+        old_key=wanted or (self.row_key(old) if old else None)
         if reset:old_key=wanted;old_pos=0
         grouped=self.grouping and self.view in ('recorded','cloud') and not self.group_key
         if self.view=='cloud':
-            cached=self.remote.items(search=self.query,limit=2000,local_state=False)
-            if grouped:source=[dict(row,_kind='group') for row in group_cached_recordings(cached)]
-            elif self.group_key:
-                source=next((row['rows'] for row in group_cached_recordings(cached) if row['key']==self.group_key),[])
-            else:source=cached
-            source=source[self.offset:self.offset+201]
-            if not grouped:source=self.remote.page_states(source)
+            if grouped:
+                source=[dict(row,_kind='group',key=row['name'],title=row['name'],series=False) for row in self.remote.collections(search=self.query,offset=self.offset,limit=51)]
+            elif self.group_key:source=self.remote.page_states(self.remote.collection(self.group_key,offset=self.offset,limit=51))
+            else:source=self.remote.page(search=self.query,offset=self.offset,limit=51)
         elif grouped:
-            source=[dict(row,_kind='group') for row in self.library.groups(self.view,search=self.query,offset=self.offset,limit=201)]
-        else:source=self.library.items(self.view,search=self.query,offset=self.offset,limit=201,group_title=self.group_key)
-        self.more=len(source)>200;self.rows=source[:200]
+            source=[dict(row,_kind='group') for row in self.library.groups(self.view,search=self.query,offset=self.offset,limit=51)]
+        else:source=self.library.items(self.view,search=self.query,offset=self.offset,limit=51,group_title=self.group_key)
+        self.more=len(source)>50;self.rows=source[:50]
+        self.rows=[row for row in self.rows if row.get('_kind')=='group' or self.experience.allow_play('cloud' if self.view=='cloud' else 'recording',row['id'])]
         self.getControl(710).setEnabled(self.offset>0);self.getControl(711).setEnabled(self.more)
         self.getControl(712).setLabel('Group programmes: '+('On' if self.grouping else 'Off'))
         self.getControl(712).setEnabled(self.view in ('recorded','cloud'))
@@ -406,13 +436,15 @@ class RecordingLibrary(ControlCache,xbmcgui.WindowXML):
                 progress=recording_progress(row);badge=recording_badge(row)
                 item=xbmcgui.ListItem(label=row['title'],label2=recording_subtitle(row,row))
                 item.setProperty('kind','recording');item.setProperty('storage',badge);item.setProperty('progress',str(progress['percent']))
+            artwork=local_art(row.get('thumbnail'))
+            if artwork:item.setArt({'thumb':artwork})
             items.append(item)
-        control.reset();control.addItems(items)
-        if items:control.selectItem(next((i for i,row in enumerate(self.rows) if self.row_key(row)==old_key),max(0,min(old_pos,len(items)-1))))
+        self.setListItems(900,items)
+        if items:self.selectListItem(900,next((i for i,row in enumerate(self.rows) if self.row_key(row)==old_key),max(0,min(old_pos,len(items)-1))))
         heading=self.group_title if self.group_key else 'Your recordings' if not self.query else 'Search: '+self.query
         self.getControl(301).setLabel(heading)
         self.getControl(302).setLabel('%s–%s%s · %s%s'%(self.offset+1 if self.rows else 0,self.offset+len(self.rows),'+' if self.more else '',
-            self.view.capitalize(),(' · programme groups' if grouped else '')+(' · cached inventory capped at 2,000' if self.view=='cloud' and len(cached)>=2000 else '')))
+            self.view.capitalize(),(' · programme groups' if grouped else '')))
         if not items:
             message=('No cached pCloud recordings here.[CR]Choose Refresh pCloud when connected. Existing local video stays on USB.' if self.view=='cloud' else
                      'No upcoming recordings.[CR]Choose Manual timer, or return to Guide to select an event.' if self.view=='upcoming' else
@@ -422,18 +454,22 @@ class RecordingLibrary(ControlCache,xbmcgui.WindowXML):
         self.details()
         if not items:
             try:
-                if self.getFocusId() in (900,600,607,608,609):self.setFocusId(606)
+                if self.getFocusId() in (900,600,607,608,609):self.setFocusId(self.empty_focus())
             except RuntimeError:pass
-    def selected(self):
-        pos=self.getControl(900).getSelectedPosition()
+    def empty_focus(self):return 603 if self.view=='cloud' else 604 if self.query else 606
+    def selected(self,paint=False):
+        pos=self.paintPositions({900:len(self.rows)}).get(900,-1) if paint else self.selectedPosition(900)
         return self.rows[pos] if 0<=pos<len(self.rows) else None
     def details(self):
-        row=self.selected();group=bool(row and row.get('_kind')=='group')
+        row=self.selected(paint=True);group=bool(row and row.get('_kind')=='group')
         self.getControl(600).setEnabled(bool(row));self.getControl(607).setEnabled(bool(row))
         self.getControl(608).setEnabled(bool(row and not group));self.getControl(609).setEnabled(bool(row and not group))
         self.getControl(303).setLabel(row['title'] if row else 'Ready when you are')
         self.getControl(305).setLabel('');self.getControl(306).setLabel('');self.getControl(307).setPercent(0)
         self.getControl(307).setVisible(False);self.getControl(308).setVisible(False)
+        artwork=local_art(row.get('thumbnail')) if row else ''
+        self.getControl(310).setVisible(bool(artwork));self.getControl(304).setHeight(180 if artwork else 385)
+        if artwork:self.getControl(310).setImage(artwork)
         if not row:
             self.getControl(304).setText('Record to USB first.[CR][CR]Verified pCloud copies upload when idle. The Pi and recording drive must stay powered.');return
         if group:
@@ -445,13 +481,14 @@ class RecordingLibrary(ControlCache,xbmcgui.WindowXML):
         lines=([clean_text(row['title'],512)] if len(row['title'])>30 else [])+[recording_subtitle(row,row),row.get('message','')]
         if row.get('episode_id'):lines.append('Episode ID: '+clean_text(row['episode_id'],512))
         if cloud_progress.get('files'):lines.append('pCloud: %s/%s files verified'%(cloud_progress.get('verified',0),cloud_progress['files']))
-        if row.get('state') in ACTIVE:lines.append('Capture continues while the Pi and drive stay powered.')
+        if row.get('state') in ('recording','interrupted','cancelling'):lines.append('Capture continues while the Pi and drive stay powered.')
+        elif row.get('state')=='scheduled':lines.append('Scheduled for '+stamp(row['event_start'])+'. Keep the Pi and recording drive powered for capture to begin.')
         self.getControl(304).setText('[CR][CR]'.join(x for x in lines if x))
         self.getControl(305).setLabel(badge);self.getControl(306).setLabel(progress['label']);self.getControl(307).setPercent(progress['percent'])
         track=bool((row.get('total') or row.get('duration')) and (row.get('available') or row.get('cloud_verified') or self.view=='cloud'))
         self.getControl(308).setVisible(track);self.getControl(307).setVisible(track and progress['percent']>0)
         active=row.get('state') in ACTIVE;scheduled=row.get('state')=='scheduled';cloud=self.view=='cloud'
-        self.getControl(607).setLabel('Watch recording' if active else 'Resume' if row.get('position') else 'Play')
+        self.getControl(607).setLabel('Scheduled' if scheduled else 'Watch recording' if active else 'Resume' if row.get('position') else 'Play')
         playable=cloud or bool(row.get('available') or row.get('cloud_verified'))
         self.getControl(607).setEnabled(playable and not scheduled)
         self.getControl(608).setLabel('Download' if cloud else 'Edit timer' if scheduled else 'Extend 30 min' if active else 'Keep: '+('On' if row.get('keep') else 'Off') if playable else 'Choose drive')
@@ -482,13 +519,13 @@ class RecordingLibrary(ControlCache,xbmcgui.WindowXML):
         self.populate(reset=True);self.setFocusId(900 if self.rows else 713)
     def back_group(self):
         saved=self.parent_selection or (0,None);self.group_key=None;self.group_title='';self.parent_selection=None;self.offset=saved[0]
-        self.populate(wanted=saved[1]);self.setFocusId(900 if self.rows else 606)
+        self.populate(wanted=saved[1]);self.setFocusId(900 if self.rows else self.empty_focus())
     def dispatch_click(self,ident):
         if ident in (710,711):
-            self.offset=max(0,self.offset+(-200 if ident==710 else 200));self.populate(reset=True);self.setFocusId(900 if self.rows else 606)
+            self.offset=max(0,self.offset+(-50 if ident==710 else 50));self.populate(reset=True);self.setFocusId(900 if self.rows else self.empty_focus())
         elif 700<=ident<705:
             self.view=self.VIEWS[ident-700];self.offset=0;self.group_key=None;self.group_title='';self.parent_selection=None
-            self.populate(reset=True);self.setFocusId(900 if self.rows else 606)
+            self.populate(reset=True);self.setFocusId(900 if self.rows else self.empty_focus())
         elif ident in (900,607):self.play_selected()
         elif ident==600:
             self.actions()
@@ -496,7 +533,7 @@ class RecordingLibrary(ControlCache,xbmcgui.WindowXML):
         elif ident==608:self.secondary();self.populate()
         elif ident==609:self.delete_selected();self.populate()
         elif ident==712:
-            self.grouping=not self.grouping;self.group_key=None;self.group_title='';self.offset=0;self.populate(reset=True);self.setFocusId(900 if self.rows else 606)
+            self.grouping=not self.grouping;self.group_key=None;self.group_title='';self.offset=0;self.populate(reset=True);self.setFocusId(900 if self.rows else self.empty_focus())
         elif ident==713:self.back_group()
         elif ident==601:self.storage();self.populate()
         elif ident==602:self.rules();self.populate()
@@ -555,12 +592,14 @@ class RecordingLibrary(ControlCache,xbmcgui.WindowXML):
                  'Delete pCloud copy' if cloud else 'Cancel recording' if active else 'Delete USB copy']
         if not active and not cloud:choices.append('Mark unwatched' if row.get('watched') else 'Mark watched')
         if row.get('cloud_status') in ('retry','uploading','local'):choices.append('Retry pending cloud uploads')
+        if not active:choices.append('Add to watchlist')
         selected=select(row['title'],choices,description=recording_badge(row)+'[CR]'+recording_progress(row)['label'])
         if selected==0:self.play_selected()
         elif selected==1:self.play_selected(resume=False)
         elif selected==2:self.secondary()
         elif selected==3:self.delete_selected()
         elif selected>=0 and choices[selected].startswith('Mark '):self.library.set_watched(row['id'],not row.get('watched'))
+        elif selected>=0 and choices[selected]=='Add to watchlist':self.experience.set_watchlist('cloud' if cloud else 'recording',row['id'],title=row['title']);notify('Added to your watchlist')
         elif selected>=0 and choices[selected]=='Retry pending cloud uploads':self.cloud.retry_now();notify('Uploads retry when the box is idle')
     def edit(self,row):
         first=pick_datetime('Recording starts',row['event_start'])
@@ -638,6 +677,7 @@ class PlaybackControls(ControlCache,xbmcgui.WindowXMLDialog):
     def onInit(self):
         self.clearControlCache()
         self.ready=True;self.window_id=xbmcgui.getCurrentWindowDialogId();self.populate();self.setFocusId(201)
+        MODALS.initialized(self)
     def close(self):
         # Retire callbacks before Kodi tears down this custom C++ window.
         # A nested More action may close us before dispatch_click returns.
@@ -645,6 +685,7 @@ class PlaybackControls(ControlCache,xbmcgui.WindowXMLDialog):
         self._closing=True;self.ready=False
         xbmcgui.Window(10000).clearProperty('sofatv.playback-overlay')
         super().close()
+        self.native_closed_ns=time.monotonic_ns()
     def populate(self):
         if not self.ready:return
         home=xbmcgui.Window(10000);channel=self.store.channel(home.getProperty('sofatv.current-channel'))
@@ -692,7 +733,7 @@ class PlaybackControls(ControlCache,xbmcgui.WindowXMLDialog):
         elif ident==212:self.close()
     def more(self):
         chosen=select('Playback options',['Audio','Subtitles','Picture shape','Previous channel','Browse channels','Stop playback'],
-                      description='Playback continues while you choose. Back returns to the video controls.')
+                      description='Choose audio, subtitles or picture settings. Back returns to the video controls.')
         if chosen==0:self.track_menu(True)
         elif chosen==1:self.track_menu(False)
         elif chosen==2:
@@ -742,11 +783,13 @@ class PlaybackControls(ControlCache,xbmcgui.WindowXMLDialog):
 def show_controls(store):
     window=PlaybackControls('SofaTVControls.xml',str(ROOT),'Default','1080i',store=store)
     monitor=_ScreenRefresh(window,notification='Other.SofaTV.Playback');home=xbmcgui.Window(10000)
-    token=MODALS.enter(window)
+    token=MODALS.enter(window);closed_ns=None
     try:home.setProperty('sofatv.playback-overlay','true');window.doModal()
     finally:
+        closed_ns=getattr(window,'native_closed_ns',None)
         window.ready=False;monitor.window=None
         home.clearProperty('sofatv.playback-overlay')
         del monitor
         del window
         MODALS.leave(token)
+    return closed_ns
